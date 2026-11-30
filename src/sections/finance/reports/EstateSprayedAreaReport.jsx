@@ -1075,14 +1075,14 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
                                         }`}
                                         title={
                                             invoiceDocKind === 'credit_note'
-                                                ? 'Prepaid / prior credit exceeds sprayed work — create a credit note (not a tax invoice)'
-                                                : 'Create tax invoice from billing Ha (plantation payee)'
+                                                ? 'Pre-invoice coverage exceeds sprayed work — create a credit note for the unused balance'
+                                                : 'Create settlement invoice (balance if pre exists, otherwise full)'
                                         }
                                     >
                                         <FiFileText />
                                         {invoiceDocKind === 'credit_note'
                                             ? 'Create Credit Note'
-                                            : 'Create Invoice'}
+                                            : 'Create Settlement Invoice'}
                                     </button>
                                 </>
                         )}

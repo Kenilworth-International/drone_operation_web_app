@@ -262,6 +262,56 @@
   background: #003a5a;
 }
 
+.maintenance-action-button-maintenance:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #94a3b8;
+}
+
+.maintenance-action-button-maintenance:disabled:hover {
+  background: #94a3b8;
+}
+
+.workshop-btn-spinner {
+  animation: workshop-btn-spin 0.75s linear infinite;
+}
+
+@keyframes workshop-btn-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.workshop-datepicker-wrap {
+  position: relative;
+  max-width: 250px;
+}
+
+.workshop-datepicker-wrap .workshop-datepicker-input {
+  width: 100%;
+  max-width: 250px;
+  min-width: 200px;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+
+.workshop-datepicker-icon {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #004b71;
+  pointer-events: none;
+  font-size: 0.95rem;
+}
+
+.workshop-datepicker-calendar {
+  z-index: 10050 !important;
+}
+
+.react-datepicker-popper {
+  z-index: 10050 !important;
+}
+
 .maintenance-loading-cell-maintenance,
 .maintenance-error-cell-maintenance,
 .maintenance-empty-cell-maintenance {
@@ -398,10 +448,19 @@
   border-radius: 4px;
   cursor: pointer;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 .maintenance-button-primary-maintenance:hover {
   background: #003a5a;
+}
+
+.maintenance-button-primary-maintenance:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .maintenance-button-secondary-maintenance {
@@ -411,6 +470,10 @@
   border: none;
   border-radius: 4px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   font-weight: 600;
 }
 
@@ -832,6 +895,193 @@
   .maint-story-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* —— Workshop hub (Floor + Jobs under one nav item) —— */
+.workshop-hub-page {
+  --ws-brand: #0f5c4c;
+  --ws-ink: #1a2b3c;
+  --ws-muted: #5b6b7c;
+  --ws-line: #d0e4dd;
+  --ws-surface: #f2f8f5;
+}
+
+.workshop-hub-header {
+  margin-bottom: 0.85rem;
+}
+
+.workshop-hub-header h1 {
+  margin: 0;
+  color: var(--ws-brand);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+}
+
+.workshop-hub-subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--ws-muted);
+  font-size: 0.92rem;
+  max-width: 44rem;
+  line-height: 1.45;
+}
+
+.workshop-hub-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.workshop-hub-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ws-muted);
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.workshop-hub-tab--active {
+  background: #fff;
+  color: var(--ws-brand);
+  box-shadow: 0 1px 2px rgba(15, 92, 76, 0.12);
+}
+
+.workshop-hub-panel {
+  min-width: 0;
+}
+
+.maint-page--embedded {
+  padding: 0;
+  margin: 0;
+}
+
+.maint-embedded-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--maint-brand, #004b71);
+}
+
+.workshop-floor-panel-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.workshop-floor-panel-hint {
+  margin: 0;
+  color: var(--ws-muted, #5b6b7c);
+  font-size: 0.9rem;
+}
+
+.workshop-procedure-strip {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  background: linear-gradient(160deg, #fff 0%, var(--ws-surface) 100%);
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+}
+
+.workshop-procedure-strip li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--ws-brand);
+}
+
+.workshop-procedure-strip li svg {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.workshop-floor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.workshop-floor-toolbar .maintenance-search-input-maintenance {
+  flex: 1;
+  min-width: 200px;
+}
+
+.workshop-floor-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ws-muted);
+  white-space: nowrap;
+}
+
+.workshop-step-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.workshop-step-chip--receive {
+  background: #fff7ed;
+  color: #9a3412;
+  border-color: #fed7aa;
+}
+
+.workshop-step-chip--report {
+  background: #eff8ff;
+  color: #175cd3;
+  border-color: #b2ddff;
+}
+
+.workshop-step-chip--done {
+  background: #ecfdf3;
+  color: #067647;
+  border-color: #abefc6;
+}
+
+.workshop-step-chip--release {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.workshop-step-meta {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--ws-muted);
+}
+
+.workshop-action--primary {
+  border-color: #86efac !important;
+  background: #f0fdf4 !important;
+  color: #166534 !important;
 }
 
 

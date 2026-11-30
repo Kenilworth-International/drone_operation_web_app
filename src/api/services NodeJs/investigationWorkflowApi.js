@@ -33,7 +33,7 @@ export const investigationWorkflowApi = baseApi.injectEndpoints({
           return { error: { status: 'FETCH_ERROR', error: error.message } };
         }
       },
-      invalidatesTags: ['InvestigationRecommendations'],
+      invalidatesTags: ['InvestigationRecommendations', 'HrInvestigations'],
     }),
     getHrInvestigations: builder.query({
       queryFn: async (filters = {}) => {
@@ -50,6 +50,25 @@ export const investigationWorkflowApi = baseApi.injectEndpoints({
         }
       },
       providesTags: ['HrInvestigations'],
+    }),
+    getInvestigationPacket: builder.query({
+      queryFn: async (id) => {
+        try {
+          const result = await nodeBackendBaseQuery(
+            { url: `/api/investigation-workflow/investigations/${id}/packet`, method: 'GET' },
+            {},
+            {}
+          );
+          if (result.error) return { error: result.error };
+          return { data: result.data?.data || null };
+        } catch (error) {
+          return { error: { status: 'FETCH_ERROR', error: error.message } };
+        }
+      },
+      providesTags: (r, e, id) => [
+        { type: 'HrInvestigations', id },
+        'WorkshopAccidentReports',
+      ],
     }),
     createHrInvestigation: builder.mutation({
       queryFn: async (body) => {
@@ -145,7 +164,7 @@ export const investigationWorkflowApi = baseApi.injectEndpoints({
           return { error: { status: 'FETCH_ERROR', error: error.message } };
         }
       },
-      invalidatesTags: ['WorkshopAccidentReports', 'InvestigationRecommendations'],
+      invalidatesTags: ['WorkshopAccidentReports', 'InvestigationRecommendations', 'HrInvestigations'],
     }),
     createHrAccidentReport: builder.mutation({
       queryFn: async (body) => {
@@ -220,6 +239,7 @@ export const {
   useGetInvestigationRecommendationsQuery,
   useRejectInvestigationRecommendationMutation,
   useGetHrInvestigationsQuery,
+  useGetInvestigationPacketQuery,
   useCreateHrInvestigationMutation,
   useGetWorkshopAccidentReportsQuery,
   useGetWorkshopAccidentReportByIdQuery,

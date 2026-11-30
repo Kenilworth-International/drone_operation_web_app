@@ -344,14 +344,6 @@ function CorporateCustomers() {
             <FaBuilding className="cc-title-icon" aria-hidden />
             Corporate Customer
           </h1>
-          <p className="cc-subtitle">
-            Click a value to update only that field. Set plantation code for invoice numbers
-            (e.g. 26OCT_BTE_PRE0001). Manage shared prices in{' '}
-            <Link to={contractRatesTo} className="cc-inline-link">
-              Contract Rates
-            </Link>
-            . Plantation name cannot be changed here.
-          </p>
         </div>
         <div className="cc-search-wrap">
           <input

@@ -1,0 +1,160 @@
+.inv-print-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: rgba(15, 28, 40, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow: auto;
+}
+
+.inv-print-sheet {
+  width: min(900px, 100%);
+  background: #fff;
+  color: #111;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  margin-bottom: 2rem;
+}
+
+.inv-print-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #dde3ea;
+  background: #f4f7fa;
+  border-radius: 8px 8px 0 0;
+}
+
+.inv-print-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.inv-print-doc {
+  padding: 1.25rem 1.5rem 2rem;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.inv-print-doc h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.inv-print-doc .inv-print-sub {
+  text-align: center;
+  color: #555;
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+}
+
+.inv-print-doc h2 {
+  margin: 1.1rem 0 0.45rem;
+  font-size: 0.95rem;
+  border-bottom: 1px solid #222;
+  padding-bottom: 0.2rem;
+}
+
+.inv-print-draft {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid #b45309;
+  color: #b45309;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.inv-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.4rem 0 0.75rem;
+}
+
+.inv-print-table th,
+.inv-print-table td {
+  border: 1px solid #333;
+  padding: 0.35rem 0.45rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.inv-print-table th {
+  width: 38%;
+  background: #f3f3f3;
+  font-weight: 600;
+}
+
+.inv-print-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.inv-print-block {
+  border: 1px solid #333;
+  min-height: 3.5rem;
+  padding: 0.45rem 0.55rem;
+  margin: 0.35rem 0 0.75rem;
+  white-space: pre-wrap;
+}
+
+.inv-print-sig-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.inv-print-sig {
+  border-top: 1px solid #333;
+  padding-top: 0.35rem;
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .inv-print-overlay,
+  .inv-print-overlay * {
+    visibility: visible !important;
+  }
+
+  .inv-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .inv-print-toolbar {
+    display: none !important;
+  }
+
+  .inv-print-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+  }
+
+  .inv-print-doc {
+    padding: 0 !important;
+  }
+}

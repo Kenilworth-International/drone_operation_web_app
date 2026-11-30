@@ -258,6 +258,15 @@
   cursor: not-allowed;
 }
 
+.admin-stock-btn .workshop-btn-spinner {
+  animation: admin-stock-btn-spin 0.75s linear infinite;
+}
+
+@keyframes admin-stock-btn-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .admin-stock-btn--primary {
   background: linear-gradient(135deg, var(--admin-accent) 0%, var(--admin-accent-mid) 100%);
   border-color: transparent;
@@ -525,6 +534,45 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 18px 18px;
+}
+
+.admin-stock-field .workshop-datepicker-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+}
+
+.admin-stock-field .workshop-datepicker-wrap .react-datepicker-wrapper,
+.admin-stock-field .workshop-datepicker-wrap .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+
+.admin-stock-field .workshop-datepicker-input {
+  width: 100%;
+  padding: 10px 2.25rem 10px 12px;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--admin-radius-sm);
+  font-size: 14px;
+  color: var(--admin-text);
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.admin-stock-field .workshop-datepicker-icon {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--admin-accent-mid, #004b71);
+  pointer-events: none;
+  font-size: 0.95rem;
+}
+
+.react-datepicker-popper {
+  z-index: 1300 !important;
 }
 
 /* Soft-map common legacy module roots into shell spacing */

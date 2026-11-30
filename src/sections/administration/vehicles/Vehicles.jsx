@@ -1824,9 +1824,6 @@ const Vehicles = ({ embeddedInVehicleManagement = false }) => {
                             <FaTimes />
                           </button>
                         </div>
-                        <small className="form-field-helper-assets">
-                          Driver license images are reused from User Registration.
-                        </small>
                       </div>
                       {formData.ownership === 'o' ? (
                         <div className="form-group-assets">
@@ -1870,9 +1867,6 @@ const Vehicles = ({ embeddedInVehicleManagement = false }) => {
                               <FaTimes />
                             </button>
                           </div>
-                          <small className="form-field-helper-assets">
-                            Optional second driver for this vehicle. The first driver must end their day trip before the other can start meter reading.
-                          </small>
                         </div>
                       ) : null}
                     </div>

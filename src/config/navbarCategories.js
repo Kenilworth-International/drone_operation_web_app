@@ -88,6 +88,7 @@ const navbarCategories = [
       { path: '/home/finance/payroll', label: 'Payroll', icon: FaMoneyBill },
       { path: '/home/transport/finance', label: 'Transport Payments', icon: FaTruck },
       { path: '/home/finance/work-summary', label: 'Plantation Invoices', icon: FaChartBar },
+      { path: '/home/finance/invoice-payments', label: 'Invoice Payments', icon: FaFileInvoice },
       { path: '/home/reports/finance', label: 'Reports', icon: FaFileAlt },
       { path: '/home/brokers', label: 'Brokers', icon: FaHandshake },
     ],
@@ -226,7 +227,6 @@ const navbarCategories = [
     children: [
       { path: '/home/fleet', label: 'Resource Allocation', icon: FaCogs },
       { path: '/home/accident-reports', label: 'Incident Reports', icon: FaFileAlt },
-      { path: '/home/maintenance', label: 'Maintenance', icon: FaTools },
       { path: '/home/workshop', label: 'Workshop', icon: FaWrench },
       { path: '/home/workshop-inventory', label: 'Workshop Inventory', icon: FaBoxes },
       { path: '/home/stock-assets/transfers/request', label: 'Asset Request', icon: FaFileInvoice },

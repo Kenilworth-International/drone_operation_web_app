@@ -18,6 +18,7 @@ import DeactivatePlan from './features/misc/DeactivatePlan';
 import PlanActivateRequestsPage from './sections/management/plans/PlanActivateRequestsPage';
 import ModernReportSection from './components/ModernReportSection';
 import WorkSummaryPage from './sections/finance/reports/WorkSummaryPage';
+import PlantationInvoicePayments from './sections/finance/reports/PlantationInvoicePayments';
 import DayEndProcess from './sections/opsroom/dayend/DayEndProcess';
 import Earnings from './sections/finance/PilotEarnings/Earnings';
 import DayEndProcessAsc from './sections/opsroom/dayend/DayEndProcessAsc';
@@ -82,7 +83,6 @@ import EmployeeKpiDashboard from './sections/hr&admin/kpi/EmployeeKpiDashboard';
 import SmartKpiTemplatesPage from './sections/hr&admin/kpi/SmartKpiTemplatesPage';
 import ResourceAllocation from './sections/administration/resource-allocation/ResourceAllocation';
 import AccidentReports from './sections/administration/accident-reports/AccidentReports';
-import Maintenance from './sections/administration/maintenance/Maintenance';
 import Workshop from './sections/administration/Workshop';
 import WorkshopInventoryPage from './sections/administration/WorkshopInventory';
 import WorkshopAccidentReportPage from './sections/administration/WorkshopAccidentReportPage';
@@ -177,6 +177,15 @@ function EmployeeProfileRedirect() {
 function PlantationPlanRequestQueueRedirect() {
   const location = useLocation();
   return <Navigate to={withCurrentWingSearch('/home/requestsQueue', location.search)} replace />;
+}
+
+/** Legacy `#/home/maintenance` → Workshop Maintenance tab (preserve ?wing=). */
+function MaintenanceToWorkshopRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  params.set('tab', 'maintenance');
+  const search = params.toString();
+  return <Navigate to={`/home/workshop${search ? `?${search}` : '?tab=maintenance'}`} replace />;
 }
 
 /** Legacy stock-asset paths → Catalog / Transfers hubs (preserve ?wing=). */
@@ -474,6 +483,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <WorkSummaryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="finance/invoice-payments"
+            element={
+              <ProtectedRoute>
+                <PlantationInvoicePayments />
               </ProtectedRoute>
             }
           />
@@ -997,7 +1014,7 @@ function App() {
             path="maintenance"
             element={
               <ProtectedRoute>
-                <Maintenance />
+                <MaintenanceToWorkshopRedirect />
               </ProtectedRoute>
             }
           />

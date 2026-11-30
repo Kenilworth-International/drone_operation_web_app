@@ -25,8 +25,8 @@ const TABS = [
   {
     id: 'payments',
     step: '3',
-    label: 'Invoices & Payments',
-    hint: 'Track receipts',
+    label: 'Invoices',
+    hint: 'View & void',
   },
   {
     id: 'work-summary-history',

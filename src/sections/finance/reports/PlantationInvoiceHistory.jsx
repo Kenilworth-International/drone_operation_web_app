@@ -49,7 +49,7 @@ const METHOD_LABELS = {
   cash: 'Cash',
 };
 
-function ConfirmDialog({
+export function ConfirmDialog({
   open,
   title,
   message,
@@ -132,7 +132,7 @@ function ConfirmDialog({
   );
 }
 
-function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
+export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
   const isCreditNote = String(invoice?.invoice_type) === 'credit_note';
   const creditAmount = Number(invoice?.credit_amount) || 0;
   const creditRemaining =
@@ -530,7 +530,6 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [showVoided, setShowVoided] = useState(false);
   const [search, setSearch] = useState('');
-  const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
   const [voidInvoice, { isLoading: voidingInvoice }] = useVoidPlantationInvoiceMutation();
@@ -588,19 +587,6 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
       onInvoicePreview?.(full);
     } catch {
       toast.error('Could not load invoice');
-    }
-  };
-
-  const openPayments = async (row) => {
-    if (Number(row.is_active) === 0) {
-      toast.info('This invoice is voided. Payments cannot be added.');
-      return;
-    }
-    try {
-      const full = await loadInvoice(row.id).unwrap();
-      setPaymentInvoice(full || row);
-    } catch {
-      setPaymentInvoice(row);
     }
   };
 
@@ -751,8 +737,8 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
           </div>
           <strong>No invoices for this period</strong>
           <p>
-            Try another year or month, or send a pre-invoice / final invoice first, then manage
-            receipts here.
+            Try another year or month, or create a pre-invoice / settlement invoice first. Record
+            payments under Invoice Payments.
           </p>
         </div>
       ) : (
@@ -779,7 +765,6 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
                 const isVoided = Number(row.is_active) === 0;
                 const typeLabel =
                   type === 'pre' ? 'Pre' : type === 'credit_note' ? 'Credit' : 'Final';
-                const payLabel = type === 'credit_note' ? 'Refund' : 'Pay';
                 return (
                   <tr key={row.id} style={isVoided ? { opacity: 0.65 } : undefined}>
                     <td className="inv-cell-invoice" title={`#${row.invoice_no}`}>
@@ -830,31 +815,15 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
                           <FiEye />
                         </button>
                         {!isVoided ? (
-                          <>
-                            <button
-                              type="button"
-                              className="inv-btn inv-btn--ghost inv-btn--icon"
-                              disabled={loadingOne}
-                              onClick={() => void openPayments(row)}
-                              title={
-                                type === 'credit_note'
-                                  ? 'Record refund we pay to the plantation'
-                                  : 'Record payment received from the plantation'
-                              }
-                              aria-label={payLabel}
-                            >
-                              <FiCreditCard />
-                            </button>
-                            <button
-                              type="button"
-                              className="inv-btn inv-btn--ghost inv-btn--danger-ghost"
-                              disabled={voidingInvoice}
-                              onClick={() => openVoidInvoice(row)}
-                              title="Void so a corrected invoice can be created"
-                            >
-                              Void
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            className="inv-btn inv-btn--ghost inv-btn--danger-ghost"
+                            disabled={voidingInvoice}
+                            onClick={() => openVoidInvoice(row)}
+                            title="Void so a corrected invoice can be created"
+                          >
+                            Void
+                          </button>
                         ) : null}
                       </div>
                     </td>
@@ -865,17 +834,6 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
           </table>
         </div>
       )}
-
-      {paymentInvoice ? (
-        <PaymentDrawer
-          invoice={paymentInvoice}
-          onClose={() => setPaymentInvoice(null)}
-          onInvoiceUpdated={(inv) => {
-            setPaymentInvoice(inv);
-            refetch();
-          }}
-        />
-      ) : null}
 
       <ConfirmDialog
         open={voidTarget != null}

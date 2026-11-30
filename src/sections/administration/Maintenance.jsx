@@ -9,6 +9,7 @@ import {
   FaBan,
   FaPlus,
   FaSearch,
+  FaSpinner,
 } from 'react-icons/fa';
 import {
   useGetMaintenanceQuery,
@@ -21,13 +22,12 @@ import MaintenanceDetailStory, {
 } from './maintenance/MaintenanceDetailStory';
 import '../../styles/maintenance.css';
 
-const Maintenance = () => {
+const Maintenance = ({ embedded = false } = {}) => {
   const [filters, setFilters] = useState({
     start_date: '',
     end_date: '',
     status: '',
     technician_id: '',
-    incident_id: '',
   });
   const [showFilters, setShowFilters] = useState(false);
   const [selectedMaintenance, setSelectedMaintenance] = useState(null);
@@ -49,6 +49,7 @@ const Maintenance = () => {
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusSaving, setStatusSaving] = useState(false);
 
   const getCurrentUserId = () => {
     const userData = JSON.parse(localStorage.getItem('userData') || '{}');
@@ -56,7 +57,7 @@ const Maintenance = () => {
   };
 
   const cleanFilters = useMemo(() => {
-    const cleaned = {};
+    const cleaned = { standalone: 1 };
     Object.keys(filters).forEach((key) => {
       if (filters[key] && filters[key] !== '') cleaned[key] = filters[key];
     });
@@ -89,15 +90,20 @@ const Maintenance = () => {
       ? [techniciansData]
       : [];
 
+  // Maintenance tab: standalone jobs only — incident-linked jobs live under Incidents
+  const standaloneJobs = useMemo(
+    () => (maintenance || []).filter((r) => r && r.id && !r.incident_id),
+    [maintenance]
+  );
+
   const filteredMaintenance = useMemo(() => {
-    if (!maintenance || !Array.isArray(maintenance) || maintenance.length === 0) return [];
-    if (!searchTerm || searchTerm.trim() === '') return maintenance;
+    if (!standaloneJobs.length) return [];
+    if (!searchTerm || searchTerm.trim() === '') return standaloneJobs;
     const term = searchTerm.toLowerCase().trim();
-    return maintenance.filter((record) => {
+    return standaloneJobs.filter((record) => {
       if (!record) return false;
       return (
         String(record.id || '').includes(term)
-        || String(record.incident_id || '').includes(term)
         || (record.drone_tag && String(record.drone_tag).toLowerCase().includes(term))
         || (record.drone_serial && String(record.drone_serial).toLowerCase().includes(term))
         || (record.technician_name && String(record.technician_name).toLowerCase().includes(term))
@@ -107,15 +113,15 @@ const Maintenance = () => {
         || (record.suggestions && String(record.suggestions).toLowerCase().includes(term))
       );
     });
-  }, [maintenance, searchTerm]);
+  }, [standaloneJobs, searchTerm]);
 
   const statusCounts = useMemo(() => {
     const counts = { p: 0, c: 0, pc: 0, z: 0 };
-    maintenance.forEach((r) => {
+    standaloneJobs.forEach((r) => {
       if (r?.status && counts[r.status] !== undefined) counts[r.status] += 1;
     });
     return counts;
-  }, [maintenance]);
+  }, [standaloneJobs]);
 
   const handleViewDetails = (record) => {
     setSelectedMaintenance(record);
@@ -146,7 +152,7 @@ const Maintenance = () => {
 
   const handleStatusSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedMaintenance) return;
+    if (!selectedMaintenance || statusSaving) return;
 
     if ((statusForm.status === 'c' || statusForm.status === 'pc') && !String(statusForm.repair_notes || '').trim()) {
       setMessage('Please enter what was repaired.');
@@ -154,6 +160,7 @@ const Maintenance = () => {
       return;
     }
 
+    setStatusSaving(true);
     try {
       await updateStatus({
         id: selectedMaintenance.id,
@@ -169,6 +176,8 @@ const Maintenance = () => {
     } catch (err) {
       setMessage(err?.data?.message || err?.message || 'Could not update status.');
       setMessageType('warning');
+    } finally {
+      setStatusSaving(false);
     }
   };
 
@@ -235,7 +244,6 @@ const Maintenance = () => {
       end_date: '',
       status: '',
       technician_id: '',
-      incident_id: '',
     });
   };
 
@@ -269,13 +277,25 @@ const Maintenance = () => {
   };
 
   return (
-    <div className="maintenance-container-maintenance maint-page">
+    <div className={`${embedded ? '' : 'maintenance-container-maintenance '}maint-page${embedded ? ' maint-page--embedded' : ''}`}>
       <div className="maint-page-header">
         <div>
-          <h1>Maintenance Management</h1>
-          <p className="maint-page-subtitle">
-            Track each job from incident report → condition → repair → technician.
-          </p>
+          {embedded ? (
+            <>
+              <h2 className="maint-embedded-title">Maintenance</h2>
+              <p className="maint-page-subtitle">
+                Standalone repair jobs only (create, assign, schedule).
+                Incident-linked work is under the Incidents tab.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1>Maintenance</h1>
+              <p className="maint-page-subtitle">
+                Standalone repair jobs only. Incident-linked work is under Workshop → Incidents.
+              </p>
+            </>
+          )}
         </div>
         <div className="maint-page-actions">
           <button type="button" onClick={handleOpenAddModal} className="maintenance-button-primary-maintenance">
@@ -293,7 +313,7 @@ const Maintenance = () => {
 
       <div className="maint-stat-row">
         <div className="maint-stat">
-          <span className="maint-stat-value">{maintenance.length}</span>
+          <span className="maint-stat-value">{standaloneJobs.length}</span>
           <span className="maint-stat-label">Total</span>
         </div>
         <div className="maint-stat maint-stat--pending">
@@ -368,16 +388,6 @@ const Maintenance = () => {
                 ))}
               </select>
             </div>
-            <div className="maintenance-filter-group-maintenance">
-              <label>Incident ID</label>
-              <input
-                type="number"
-                value={filters.incident_id}
-                onChange={(e) => handleFilterChange('incident_id', e.target.value)}
-                placeholder="e.g. 42"
-                className="maintenance-filter-input-maintenance"
-              />
-            </div>
           </div>
         </div>
       ) : null}
@@ -387,7 +397,7 @@ const Maintenance = () => {
           <FaSearch className="maint-search-icon" aria-hidden />
           <input
             type="text"
-            placeholder="Search job, incident, serial, technician, repair notes…"
+            placeholder="Search job, serial, technician, repair notes…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="maintenance-search-input-maintenance"
@@ -404,7 +414,6 @@ const Maintenance = () => {
             <tr>
               <th>Job</th>
               <th>Asset</th>
-              <th>Source</th>
               <th>Technician</th>
               <th>Progress</th>
               <th>Status</th>
@@ -415,13 +424,13 @@ const Maintenance = () => {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan="8" className="maintenance-loading-cell-maintenance">
+                <td colSpan="7" className="maintenance-loading-cell-maintenance">
                   Loading maintenance jobs…
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan="8" className="maintenance-error-cell-maintenance">
+                <td colSpan="7" className="maintenance-error-cell-maintenance">
                   Unable to load records. Refresh and try again.
                 </td>
               </tr>
@@ -446,13 +455,6 @@ const Maintenance = () => {
                           <span>{record.drone_serial}</span>
                         ) : null}
                       </div>
-                    </td>
-                    <td>
-                      {record.incident_id ? (
-                        <span className="maint-source-chip">Incident #{record.incident_id}</span>
-                      ) : (
-                        <span className="maint-source-chip maint-source-chip--muted">Standalone</span>
-                      )}
                     </td>
                     <td>{record.technician_name || 'Unassigned'}</td>
                     <td><MaintenanceProgressPills record={record} /></td>
@@ -483,8 +485,8 @@ const Maintenance = () => {
               })
             ) : (
               <tr>
-                <td colSpan="8" className="maintenance-empty-cell-maintenance">
-                  No maintenance jobs found
+                <td colSpan="7" className="maintenance-empty-cell-maintenance">
+                  No standalone maintenance jobs. Use Add job here; incident repairs appear under Incidents.
                 </td>
               </tr>
             )}
@@ -594,11 +596,16 @@ const Maintenance = () => {
                 </div>
               )}
               <div className="maintenance-form-actions-maintenance">
-                <button type="button" onClick={handleCloseStatusModal} className="maintenance-button-secondary-maintenance">
+                <button type="button" onClick={handleCloseStatusModal} className="maintenance-button-secondary-maintenance" disabled={statusSaving}>
                   Cancel
                 </button>
-                <button type="submit" className="maintenance-button-primary-maintenance">
-                  Save
+                <button type="submit" className="maintenance-button-primary-maintenance" disabled={statusSaving} aria-busy={statusSaving}>
+                  {statusSaving ? (
+                    <>
+                      <FaSpinner className="workshop-btn-spinner" aria-hidden />
+                      Saving…
+                    </>
+                  ) : 'Save'}
                 </button>
               </div>
             </form>
@@ -664,8 +671,13 @@ const Maintenance = () => {
                 <button type="button" onClick={handleCloseAddModal} className="maintenance-button-secondary-maintenance">
                   Cancel
                 </button>
-                <button type="submit" disabled={isCreating} className="maintenance-button-primary-maintenance">
-                  {isCreating ? 'Saving…' : 'Create'}
+                <button type="submit" disabled={isCreating} className="maintenance-button-primary-maintenance" aria-busy={isCreating}>
+                  {isCreating ? (
+                    <>
+                      <FaSpinner className="workshop-btn-spinner" aria-hidden />
+                      Saving…
+                    </>
+                  ) : 'Create'}
                 </button>
               </div>
             </form>

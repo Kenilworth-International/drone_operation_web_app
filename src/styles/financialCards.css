@@ -601,6 +601,116 @@
   color: #e2e8f0;
 }
 
+.bank-card-category-badge-financial-cards.is-deactive-badge-financial-cards {
+  background: rgba(220, 38, 38, 0.28);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.bank-card-category-badge-financial-cards.is-canceled-badge-financial-cards {
+  background: rgba(124, 45, 18, 0.35);
+  border-color: rgba(251, 146, 60, 0.7);
+  color: #ffedd5;
+}
+
+.bank-card-category-badge-financial-cards.is-expired-badge-financial-cards {
+  background: rgba(55, 65, 81, 0.45);
+  border-color: rgba(156, 163, 175, 0.7);
+  color: #e5e7eb;
+}
+
+.card-item-financial-cards.is-deactive-financial-cards {
+  opacity: 0.78;
+}
+
+.card-item-financial-cards.is-deactive-financial-cards .bank-card-front-financial-cards,
+.card-item-financial-cards.is-deactive-financial-cards .bank-card-back-financial-cards {
+  filter: grayscale(0.35);
+}
+
+.card-status-modal-financial-cards {
+  max-width: 440px;
+}
+
+.card-status-modal-intro-financial-cards {
+  margin: 0 0 14px;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.card-status-options-financial-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.card-status-option-financial-cards {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  color: #0f172a;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-status-option-financial-cards:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #fff;
+}
+
+.card-status-option-financial-cards.is-selected {
+  border-color: #004b71;
+  background: #eef6fa;
+  box-shadow: 0 0 0 1px rgba(0, 75, 113, 0.2);
+}
+
+.card-status-option-financial-cards:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.card-status-option-radio-financial-cards {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: #fff;
+}
+
+.card-status-option-financial-cards.is-selected .card-status-option-radio-financial-cards {
+  border-color: #004b71;
+  background: radial-gradient(circle at center, #004b71 0 45%, #fff 48%);
+}
+
+.card-status-option-copy-financial-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card-status-option-copy-financial-cards strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.card-status-option-copy-financial-cards span {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
 /* Category themes (front + back) */
 .bank-card-front-financial-cards.bank-card-theme-uncategorized-financial-cards,
 .bank-card-back-financial-cards.bank-card-theme-uncategorized-financial-cards {

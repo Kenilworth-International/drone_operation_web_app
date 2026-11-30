@@ -15,15 +15,28 @@ function formatPlanCount(row) {
   return String(Number(row.plan_count));
 }
 
-function buildInvoiceLineTableRows(lineItems, { showPlans = false } = {}) {
+function buildInvoiceLineTableRows(lineItems, { showPlans = false, showDate = false, invoiceDate = null } = {}) {
   const rows = (lineItems || []).map((row) => {
-    const base = [`${row.activity || ''}\n${row.description || ''}`];
-    if (showPlans) base.push(formatPlanCount(row));
+    const base = [];
+    if (showDate) {
+      base.push(formatDisplayDate(row.date || invoiceDate));
+    }
+    if (showPlans) {
+      base.push(`${row.activity || ''}\n${row.description || ''}`, formatPlanCount(row));
+    } else {
+      base.push(row.activity || '', row.description || '');
+    }
     base.push(formatMoney(row.qty), formatMoney(row.rate), formatMoney(row.amount));
     return base;
   });
-  const totalRow = ['Total'];
-  if (showPlans) totalRow.push(String(sumInvoiceLinePlans(lineItems)));
+  const totalRow = [];
+  if (showDate) totalRow.push('');
+  totalRow.push('Total');
+  if (showPlans) {
+    totalRow.push(String(sumInvoiceLinePlans(lineItems)));
+  } else {
+    totalRow.push('');
+  }
   totalRow.push(
     formatMoney(sumInvoiceLineHa(lineItems)),
     '',
@@ -153,7 +166,7 @@ export function downloadPlantationInvoicePdf(invoice) {
       ? 'Tax Invoice'
       : String(invoice.invoice_type || '') === 'credit_note'
         ? 'Credit Note'
-        : 'Tax Invoice';
+        : 'Settlement Invoice';
   doc.text(docTitle, margin, y);
   doc.setTextColor(0, 0, 0);
   y += 10;
@@ -210,13 +223,18 @@ export function downloadPlantationInvoicePdf(invoice) {
   y = Math.max(rowY, partiesY + metaRows.length * 5) + 6;
 
   const showPlansCol = String(invoice.invoice_type || '') === 'pre';
-  const lineRows = buildInvoiceLineTableRows(invoice.line_items, { showPlans: showPlansCol });
+  const showDateCol = !showPlansCol;
+  const lineRows = buildInvoiceLineTableRows(invoice.line_items, {
+    showPlans: showPlansCol,
+    showDate: showDateCol,
+    invoiceDate: invoice.invoice_date,
+  });
   const lineHead = showPlansCol
     ? ['ACTIVITY', 'PLANS', 'Ha', 'Rate (per Ha)', 'AMOUNT']
-    : ['ACTIVITY', 'Ha', 'Rate (per Ha)', 'AMOUNT'];
+    : ['DATE', 'ACTIVITY', 'DESCRIPTION', 'Ha', 'RATE', 'AMOUNT'];
   const lineWidths = showPlansCol
     ? splitTableWidths(tableWidth, [0.44, 0.12, 0.14, 0.15, 0.15])
-    : splitTableWidths(tableWidth, [0.5, 0.16, 0.17, 0.17]);
+    : splitTableWidths(tableWidth, [0.12, 0.22, 0.28, 0.12, 0.12, 0.14]);
   const lineColStyles = showPlansCol
     ? {
         0: { cellWidth: lineWidths[0], halign: 'left' },
@@ -227,9 +245,11 @@ export function downloadPlantationInvoicePdf(invoice) {
       }
     : {
         0: { cellWidth: lineWidths[0], halign: 'left' },
-        1: { halign: 'right', cellWidth: lineWidths[1] },
-        2: { halign: 'right', cellWidth: lineWidths[2] },
+        1: { cellWidth: lineWidths[1], halign: 'left' },
+        2: { cellWidth: lineWidths[2], halign: 'left' },
         3: { halign: 'right', cellWidth: lineWidths[3] },
+        4: { halign: 'right', cellWidth: lineWidths[4] },
+        5: { halign: 'right', cellWidth: lineWidths[5] },
       };
 
   autoTable(doc, {

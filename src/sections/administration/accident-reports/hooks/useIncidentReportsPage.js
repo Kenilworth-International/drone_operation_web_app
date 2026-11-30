@@ -50,6 +50,7 @@ export function useIncidentReportsPage() {
   const [actionForm, setActionForm] = useState(EMPTY_ACTION_FORM);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
+  const [actionSubmitting, setActionSubmitting] = useState(false);
 
   const cleanFilters = useMemo(() => {
     const cleaned = {};
@@ -177,22 +178,37 @@ export function useIncidentReportsPage() {
   const submitAction = useCallback(
     async (event) => {
       event.preventDefault();
-      if (!selectedReport) return;
+      if (!selectedReport || actionSubmitting) return;
 
+      const userId = getCurrentUserId();
+      if (!userId) {
+        setMessage('Please sign in again to continue.');
+        setMessageType('warning');
+        return;
+      }
+
+      if (actionType === 'decline' && !actionForm.decline_reason.trim()) {
+        setMessage('Please enter a decline reason.');
+        setMessageType('warning');
+        return;
+      }
+      if (actionType === 'complete_investigation' && !actionForm.findings.trim()) {
+        setMessage('Investigation findings are required.');
+        setMessageType('warning');
+        return;
+      }
+      if (
+        (actionType === 'approve' || actionType === 'repair')
+        && (!actionForm.technician_id || !actionForm.description.trim() || !actionForm.scheduled_date)
+      ) {
+        setMessage('Technician, suggestions, and scheduled date are required.');
+        setMessageType('warning');
+        return;
+      }
+
+      setActionSubmitting(true);
       try {
-        const userId = getCurrentUserId();
-        if (!userId) {
-          setMessage('Please sign in again to continue.');
-          setMessageType('warning');
-          return;
-        }
-
         if (actionType === 'decline') {
-          if (!actionForm.decline_reason.trim()) {
-            setMessage('Please enter a decline reason.');
-            setMessageType('warning');
-            return;
-          }
           await declineReport({
             id: selectedReport.id,
             decline_reason: actionForm.decline_reason,
@@ -201,21 +217,12 @@ export function useIncidentReportsPage() {
           setMessage('Incident report declined.');
           setMessageType('success');
         } else if (actionType === 'recommend_investigation') {
-          if (!actionForm.notes.trim()) {
-            setMessage('Please enter a recommendation reason.');
-            setMessageType('warning');
-            return;
-          }
           await recommendInvestigation({
             id: selectedReport.id,
             action_by: userId,
             recommended_by: userId,
-            reason: actionForm.notes,
-            suspected_fault: actionForm.suspected_fault || null,
-            who_at_fault: actionForm.who_at_fault || null,
-            notes: actionForm.notes,
           }).unwrap();
-          setMessage('Investigation recommendation sent to HR.');
+          setMessage('Inquiry case opened for HR.');
           setMessageType('success');
         } else if (actionType === 'start_investigation') {
           await startInvestigation({
@@ -240,11 +247,6 @@ export function useIncidentReportsPage() {
           setMessage('Investigation submitted for review.');
           setMessageType('success');
         } else if (actionType === 'complete_investigation') {
-          if (!actionForm.findings.trim()) {
-            setMessage('Investigation findings are required.');
-            setMessageType('warning');
-            return;
-          }
           await completeInvestigation({
             id: selectedReport.id,
             action_by: userId,
@@ -253,11 +255,6 @@ export function useIncidentReportsPage() {
           setMessage('Investigation completed.');
           setMessageType('success');
         } else if (actionType === 'approve' || actionType === 'repair') {
-          if (!actionForm.technician_id || !actionForm.description.trim() || !actionForm.scheduled_date) {
-            setMessage('Technician, suggestions, and scheduled date are required.');
-            setMessageType('warning');
-            return;
-          }
           await approveReport({
             id: selectedReport.id,
             action_by: userId,
@@ -275,10 +272,13 @@ export function useIncidentReportsPage() {
       } catch (err) {
         setMessage(err?.data?.message || err?.message || 'Could not complete this action.');
         setMessageType('warning');
+      } finally {
+        setActionSubmitting(false);
       }
     },
     [
       actionForm,
+      actionSubmitting,
       actionType,
       closeAction,
       approveReport,
@@ -314,6 +314,7 @@ export function useIncidentReportsPage() {
     selectedReport,
     actionType,
     actionForm,
+    actionSubmitting,
     setActionForm,
     selectedImage,
     imageRotation,

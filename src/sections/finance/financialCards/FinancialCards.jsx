@@ -274,7 +274,13 @@ const FinancialCards = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
 
+  // Declared before useGetCardsQuery (must not be after any hook that reads it).
+  const [cardStatusFilter, setCardStatusFilter] = useState('active'); // active | deactive | canceled | expired | all
+
   const [showCardModal, setShowCardModal] = useState(false);
+  const [cardStatusModal, setCardStatusModal] = useState(null); // { id, holder, no }
+  const [pendingCardStatus, setPendingCardStatus] = useState(0); // 0 | 2 | 3
+  const [cardStatusSaving, setCardStatusSaving] = useState(false);
   const [showTransactionModal, setShowTransactionModal] = useState(false);
   const [showCardDetails, setShowCardDetails] = useState(false);
   const [showSecurityCodeModal, setShowSecurityCodeModal] = useState(false);
@@ -308,8 +314,28 @@ const FinancialCards = () => {
     vehicle_id: '',
     sub_category: '',
   });
+  const [showBalanceChangeReasonModal, setShowBalanceChangeReasonModal] = useState(false);
+  const [balanceChangeReason, setBalanceChangeReason] = useState('');
+  const [pendingCardPayload, setPendingCardPayload] = useState(null);
+  const [balanceChangeFrom, setBalanceChangeFrom] = useState(null);
+  const [balanceChangeTo, setBalanceChangeTo] = useState(null);
 
-  const { data: cardsData, isLoading: cardsLoading, refetch: refetchCards } = useGetCardsQuery();
+  // Top-level tab: 'cards' (card view) or 'settlements' (transactions to settle)
+  const [activeTab, setActiveTab] = useState('cards');
+  const [cardSearch, setCardSearch] = useState('');
+  const [cardCategoryFilter, setCardCategoryFilter] = useState('all');
+  const [cardBankFilter, setCardBankFilter] = useState('all');
+  const [cardKindFilter, setCardKindFilter] = useState('all'); // all | vehicle | generator | other
+  const [cardBalanceFilter, setCardBalanceFilter] = useState('all'); // all | positive | zero | negative
+  const [settlementsSubTab, setSettlementsSubTab] = useState('pending');
+  const [fuelSettlementSource, setFuelSettlementSource] = useState('vehicle');
+
+  const cardsQueryArg = useMemo(
+    () => ({ status: cardStatusFilter || 'active' }),
+    [cardStatusFilter]
+  );
+  const { data: cardsData, isLoading: cardsLoading, refetch: refetchCards } =
+    useGetCardsQuery(cardsQueryArg);
   const { data: usersData } = useGetUsersQuery();
   const { data: ownVehiclesData } = useGetOwnVehiclesQuery();
   const { data: banksData } = useGetBanksQuery();
@@ -347,16 +373,6 @@ const FinancialCards = () => {
     useRecordFuelGeneratorPhysicalApprovalMutation();
   const { data: generatorVoucherHistory = [], refetch: refetchGeneratorVoucherHistory } =
     useGetFuelGeneratorVoucherHistoryQuery(voucherHistoryQueryArgs);
-
-  // Top-level tab: 'cards' (card view) or 'settlements' (transactions to settle)
-  const [activeTab, setActiveTab] = useState('cards');
-  const [cardSearch, setCardSearch] = useState('');
-  const [cardCategoryFilter, setCardCategoryFilter] = useState('all');
-  const [cardBankFilter, setCardBankFilter] = useState('all');
-  const [cardKindFilter, setCardKindFilter] = useState('all'); // all | vehicle | generator | other
-  const [cardBalanceFilter, setCardBalanceFilter] = useState('all'); // all | positive | zero | negative
-  const [settlementsSubTab, setSettlementsSubTab] = useState('pending');
-  const [fuelSettlementSource, setFuelSettlementSource] = useState('vehicle');
 
   const [pendingViewCard, setPendingViewCard] = useState(null);
 
@@ -461,6 +477,17 @@ const FinancialCards = () => {
 
   const cards = cardsData || [];
   const users = usersData || [];
+  const pilotUsers = useMemo(() => {
+    const selectedId = String(cardFormData.user || '').trim();
+    return users.filter((u) => {
+      const role = String(u.job_role || '').trim().toLowerCase();
+      const isPilot = role === 'dp';
+      const isActive = Number(u.activated) !== 0;
+      if (isPilot && isActive) return true;
+      // Keep currently selected user visible when editing older cards.
+      return selectedId !== '' && String(u.id) === selectedId;
+    });
+  }, [users, cardFormData.user]);
 
   const cardFilterBanks = useMemo(() => {
     const names = new Set();
@@ -486,7 +513,7 @@ const FinancialCards = () => {
 
   const filteredCards = useMemo(() => {
     const q = cardSearch.trim().toLowerCase();
-    return cards.filter((card) => {
+    const list = cards.filter((card) => {
       if (cardCategoryFilter !== 'all' && String(card?.category ?? '') !== String(cardCategoryFilter)) {
         return false;
       }
@@ -521,6 +548,39 @@ const FinancialCards = () => {
         .join(' ')
         .toLowerCase();
       return hay.includes(q);
+    });
+
+    // Category-wise: group by category + sub-type, uncategorized last, newest within group.
+    const sortKey = (card) => {
+      if (isUncategorizedCard(card)) {
+        return { uncat: 1, category: '~~~', sub: '', id: Number(card?.id || 0) };
+      }
+      const category = String(card?.category_name || card?.category || '')
+        .trim()
+        .toLowerCase();
+      const sub = String(card?.sub_category_name || '')
+        .trim()
+        .toLowerCase();
+      // Prefer a stable sub order inside Fuel: generator, vehicle, then others.
+      const subOrder =
+        sub === 'generator' ? '1-generator' : sub === 'vehicle' ? '2-vehicle' : `3-${sub || 'none'}`;
+      return {
+        uncat: 0,
+        category: category || 'zzz',
+        sub: subOrder,
+        id: Number(card?.id || 0),
+      };
+    };
+
+    return [...list].sort((a, b) => {
+      const ka = sortKey(a);
+      const kb = sortKey(b);
+      if (ka.uncat !== kb.uncat) return ka.uncat - kb.uncat;
+      const byCat = ka.category.localeCompare(kb.category);
+      if (byCat !== 0) return byCat;
+      const bySub = ka.sub.localeCompare(kb.sub);
+      if (bySub !== 0) return bySub;
+      return kb.id - ka.id;
     });
   }, [
     cards,
@@ -652,6 +712,11 @@ const FinancialCards = () => {
   const handleCloseCardModal = () => {
     setShowCardModal(false);
     setEditingCard(null);
+    setShowBalanceChangeReasonModal(false);
+    setBalanceChangeReason('');
+    setPendingCardPayload(null);
+    setBalanceChangeFrom(null);
+    setBalanceChangeTo(null);
     setCardFormData({
       no: '',
       cvc: '',
@@ -665,6 +730,38 @@ const FinancialCards = () => {
       vehicle_id: '',
       sub_category: '',
     });
+  };
+
+  const roundMoney2 = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.round(n * 100) / 100;
+  };
+
+  const closeBalanceChangeReasonModal = () => {
+    if (updatingCard) return;
+    setShowBalanceChangeReasonModal(false);
+    setBalanceChangeReason('');
+    setPendingCardPayload(null);
+    setBalanceChangeFrom(null);
+    setBalanceChangeTo(null);
+  };
+
+  const saveCardPayload = async (cardData, editingId = null) => {
+    if (editingId) {
+      await updateCard({ id: editingId, ...cardData }).unwrap();
+      toast.success(
+        cardData.amount_change_reason
+          ? 'Card updated and balance change recorded'
+          : 'Card updated successfully'
+      );
+    } else {
+      await createCard(cardData).unwrap();
+      toast.success('Card created successfully');
+    }
+    closeBalanceChangeReasonModal();
+    handleCloseCardModal();
+    refetchCards();
   };
 
   const handleSubmitCard = async (e) => {
@@ -730,31 +827,85 @@ const FinancialCards = () => {
         } else {
           delete cardData.cvc;
         }
+
+        const previousAmount = roundMoney2(editingCard.amount);
+        const nextAmount = roundMoney2(cardData.amount);
+        if (previousAmount !== nextAmount) {
+          setPendingCardPayload(cardData);
+          setBalanceChangeFrom(previousAmount);
+          setBalanceChangeTo(nextAmount);
+          setBalanceChangeReason('');
+          setShowBalanceChangeReasonModal(true);
+          return;
+        }
       } else {
         cardData.no = cleanedCardNo;
         cardData.cvc = trimmedCvc || null;
       }
 
-      if (editingCard) {
-        await updateCard({ id: editingCard.id, ...cardData }).unwrap();
-      } else {
-        await createCard(cardData).unwrap();
-      }
-      handleCloseCardModal();
-      refetchCards();
+      await saveCardPayload(cardData, editingCard?.id || null);
     } catch (error) {
       toast.error(error?.data?.message || 'Failed to save card');
     }
   };
 
-  const handleDeleteCard = async (cardId) => {
-    if (window.confirm('Are you sure you want to deactivate this card?')) {
-      try {
-        await deleteCard(cardId).unwrap();
-        refetchCards();
-      } catch (error) {
-        toast.error(error?.data?.message || 'Failed to delete card');
-      }
+  const handleConfirmBalanceChange = async (e) => {
+    e.preventDefault();
+    const reason = String(balanceChangeReason || '').trim();
+    if (!reason) {
+      toast.warn('Enter a reason for changing the balance');
+      return;
+    }
+    if (!editingCard || !pendingCardPayload) {
+      toast.error('Nothing to save');
+      return;
+    }
+    try {
+      await saveCardPayload(
+        {
+          ...pendingCardPayload,
+          amount_change_reason: reason,
+        },
+        editingCard.id
+      );
+    } catch (error) {
+      toast.error(error?.data?.message || 'Failed to save card');
+    }
+  };
+
+  const openCardStatusModal = (card) => {
+    setCardStatusModal({
+      id: card.id,
+      holder: card.card_holder || 'N/A',
+      no: card.no || '',
+    });
+    setPendingCardStatus(0);
+  };
+
+  const closeCardStatusModal = () => {
+    if (cardStatusSaving) return;
+    setCardStatusModal(null);
+    setPendingCardStatus(0);
+  };
+
+  const handleConfirmCardStatus = async () => {
+    if (!cardStatusModal?.id) return;
+    const activated = Number(pendingCardStatus);
+    if (![0, 2, 3].includes(activated)) {
+      toast.warn('Choose Deactive, Canceled, or Expired');
+      return;
+    }
+    setCardStatusSaving(true);
+    try {
+      const result = await deleteCard({ id: cardStatusModal.id, activated }).unwrap();
+      toast.success(result?.message || 'Card status updated');
+      setCardStatusModal(null);
+      setPendingCardStatus(0);
+      refetchCards();
+    } catch (error) {
+      toast.error(error?.data?.message || 'Failed to update card status');
+    } finally {
+      setCardStatusSaving(false);
     }
   };
 
@@ -1439,6 +1590,18 @@ const FinancialCards = () => {
           </div>
           <select
             className="settlement-filter-select-financial-cards"
+            value={cardStatusFilter}
+            onChange={(e) => setCardStatusFilter(e.target.value)}
+            aria-label="Filter by card status"
+          >
+            <option value="active">Active</option>
+            <option value="deactive">Deactive</option>
+            <option value="canceled">Canceled</option>
+            <option value="expired">Expired</option>
+            <option value="all">All</option>
+          </select>
+          <select
+            className="settlement-filter-select-financial-cards"
             value={cardCategoryFilter}
             onChange={(e) => setCardCategoryFilter(e.target.value)}
             aria-label="Filter by category"
@@ -1521,8 +1684,21 @@ const FinancialCards = () => {
             const cardThemeClass = getCardThemeClass(card);
             const cardCategoryLabel = getCardCategoryLabel(card);
             const cardUncategorized = isUncategorizedCard(card);
+            const activatedStatus = Number(card.activated);
+            const isCardInactive = activatedStatus !== 1;
+            const cardStatusBadge =
+              activatedStatus === 0
+                ? { label: 'Deactive', className: 'is-deactive-badge-financial-cards', title: 'Deactivated card' }
+                : activatedStatus === 2
+                  ? { label: 'Canceled', className: 'is-canceled-badge-financial-cards', title: 'Canceled card' }
+                  : activatedStatus === 3
+                    ? { label: 'Expired', className: 'is-expired-badge-financial-cards', title: 'Expired card' }
+                    : null;
             return (
-              <div key={card.id} className="card-item-financial-cards">
+              <div
+                key={card.id}
+                className={`card-item-financial-cards${isCardInactive ? ' is-deactive-financial-cards' : ''}`}
+              >
                 <div 
                   className={`bank-card-container-financial-cards ${isFlipped ? 'flipped-financial-cards' : ''}`}
                   onClick={(e) => {
@@ -1592,15 +1768,25 @@ const FinancialCards = () => {
                           >
                             <FaEdit />
                           </button>
-                          <button
-                            className="btn-card-icon-financial-cards btn-card-danger-financial-cards"
-                            onClick={() => handleDeleteCard(card.id)}
-                            title="Deactivate Card"
-                          >
-                            <FaTrash />
-                          </button>
+                          {!isCardInactive ? (
+                            <button
+                              className="btn-card-icon-financial-cards btn-card-danger-financial-cards"
+                              onClick={() => openCardStatusModal(card)}
+                              title="Set card inactive status"
+                            >
+                              <FaTrash />
+                            </button>
+                          ) : null}
                         </div>
                       </div>
+                      {cardStatusBadge ? (
+                        <div
+                          className={`bank-card-category-badge-financial-cards ${cardStatusBadge.className}`}
+                          title={cardStatusBadge.title}
+                        >
+                          {cardStatusBadge.label}
+                        </div>
+                      ) : null}
                       <div
                         className={`bank-card-category-badge-financial-cards${
                           cardUncategorized ? ' is-uncategorized-financial-cards' : ''
@@ -2557,10 +2743,11 @@ const FinancialCards = () => {
                     }
                   >
                     <option value="">-- Select pilot user --</option>
-                    {users.map((u) => (
+                    {pilotUsers.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.name || u.user_name || u.email || `User #${u.id}`}
                         {u.mobile_no ? ` (${u.mobile_no})` : ''}
+                        {String(u.job_role || '').trim().toLowerCase() !== 'dp' ? ' (current)' : ''}
                       </option>
                     ))}
                   </select>
@@ -2609,6 +2796,11 @@ const FinancialCards = () => {
                   }
                   placeholder="100,000"
                 />
+                {editingCard ? (
+                  <small style={{ display: 'block', marginTop: 4, color: '#64748b' }}>
+                    Changing this balance requires a reason and is logged (from → to).
+                  </small>
+                ) : null}
               </div>
               <div className="modal-actions-financial-cards">
                 <button type="button" className="btn-cancel-financial-cards" onClick={handleCloseCardModal}>
@@ -2616,6 +2808,154 @@ const FinancialCards = () => {
                 </button>
                 <button type="submit" className="btn-submit-financial-cards" disabled={creatingCard || updatingCard}>
                   {creatingCard || updatingCard ? 'Saving...' : editingCard ? 'Update' : 'Create'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {cardStatusModal ? (
+        <div
+          className="modal-overlay-financial-cards"
+          onClick={closeCardStatusModal}
+        >
+          <div
+            className="modal-content-financial-cards card-status-modal-financial-cards"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header-financial-cards">
+              <h2>Set card status</h2>
+              <button
+                type="button"
+                className="modal-close-financial-cards"
+                onClick={closeCardStatusModal}
+                disabled={cardStatusSaving}
+              >
+                ×
+              </button>
+            </div>
+            <div className="modal-form-financial-cards">
+              <p className="card-status-modal-intro-financial-cards">
+                Choose why <strong>{cardStatusModal.holder}</strong> should leave active use.
+                The card will be unlinked from any assigned user/vehicle.
+              </p>
+              <div className="card-status-options-financial-cards" role="radiogroup" aria-label="Card status">
+                {[
+                  {
+                    value: 0,
+                    title: 'Deactive',
+                    detail: 'Temporarily inactive — can be reviewed later.',
+                  },
+                  {
+                    value: 2,
+                    title: 'Canceled',
+                    detail: 'Card was canceled with the bank or no longer issued.',
+                  },
+                  {
+                    value: 3,
+                    title: 'Expired',
+                    detail: 'Card validity ended and should not be used.',
+                  },
+                ].map((opt) => {
+                  const selected = Number(pendingCardStatus) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`card-status-option-financial-cards${selected ? ' is-selected' : ''}`}
+                      onClick={() => setPendingCardStatus(opt.value)}
+                      disabled={cardStatusSaving}
+                      aria-pressed={selected}
+                    >
+                      <span className="card-status-option-radio-financial-cards" aria-hidden />
+                      <span className="card-status-option-copy-financial-cards">
+                        <strong>{opt.title}</strong>
+                        <span>{opt.detail}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="modal-actions-financial-cards">
+                <button
+                  type="button"
+                  className="btn-cancel-financial-cards"
+                  onClick={closeCardStatusModal}
+                  disabled={cardStatusSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-submit-financial-cards"
+                  onClick={handleConfirmCardStatus}
+                  disabled={cardStatusSaving}
+                >
+                  {cardStatusSaving ? 'Saving…' : 'Confirm'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {showBalanceChangeReasonModal && (
+        <div
+          className="modal-overlay-financial-cards"
+          onClick={closeBalanceChangeReasonModal}
+        >
+          <div
+            className="modal-content-financial-cards"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header-financial-cards">
+              <h2>Reason for balance change</h2>
+              <button
+                type="button"
+                className="modal-close-financial-cards"
+                onClick={closeBalanceChangeReasonModal}
+                disabled={updatingCard}
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleConfirmBalanceChange} className="modal-form-financial-cards">
+              <p style={{ margin: '0 0 12px', color: '#334155', fontSize: 14 }}>
+                Balance will change from{' '}
+                <strong>LKR {Number(balanceChangeFrom || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                {' '}to{' '}
+                <strong>LKR {Number(balanceChangeTo || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>.
+              </p>
+              <div className="form-group-financial-cards">
+                <label htmlFor="card-balance-change-reason">
+                  Reason <span className="required-financial-cards">*</span>
+                </label>
+                <textarea
+                  id="card-balance-change-reason"
+                  value={balanceChangeReason}
+                  onChange={(e) => setBalanceChangeReason(e.target.value)}
+                  placeholder="Why is this balance being changed?"
+                  rows={4}
+                  required
+                  disabled={updatingCard}
+                />
+              </div>
+              <div className="modal-actions-financial-cards">
+                <button
+                  type="button"
+                  className="btn-cancel-financial-cards"
+                  onClick={closeBalanceChangeReasonModal}
+                  disabled={updatingCard}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-submit-financial-cards"
+                  disabled={updatingCard || !String(balanceChangeReason || '').trim()}
+                >
+                  {updatingCard ? 'Saving...' : 'Confirm & Update'}
                 </button>
               </div>
             </form>

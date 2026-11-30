@@ -129,7 +129,9 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
             ? 'Tax Invoice'
             : String(invoice.invoice_type || '') === 'credit_note'
               ? 'Credit Note'
-              : 'Tax Invoice'}
+              : Number(invoice.prepaid_applied) > 0 || Number(invoice.prior_credit_applied) > 0
+                ? 'Settlement Invoice'
+                : 'Settlement Invoice'}
         </h1>
 
         <div className="plantation-invoice-doc-parties">
@@ -176,10 +178,12 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
         <table className="plantation-invoice-doc-table">
           <thead>
             <tr>
+              {!showPlansCol ? <th>DATE</th> : null}
               <th>ACTIVITY</th>
+              <th>DESCRIPTION</th>
               {showPlansCol ? <th>PLANS</th> : null}
               <th>Ha</th>
-              <th>Rate (per Ha)</th>
+              <th>RATE</th>
               <th>AMOUNT</th>
             </tr>
           </thead>
@@ -188,9 +192,16 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
               const isFuel = row.line_type === 'fuel_surcharge';
               return (
                 <tr key={idx}>
+                  {!showPlansCol ? (
+                    <td>
+                      {formatDisplayDate(row.date || invoice.invoice_date)}
+                    </td>
+                  ) : null}
                   <td>
                     <div className="activity-name">{row.activity}</div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{row.description}</div>
+                  </td>
+                  <td>
+                    <div style={{ fontSize: 12, color: '#64748b' }}>{row.description}</div>
                   </td>
                   {showPlansCol ? (
                     <td>
@@ -210,7 +221,9 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
           </tbody>
           <tfoot>
             <tr>
+              {!showPlansCol ? <td /> : null}
               <td>Total</td>
+              <td />
               {showPlansCol ? <td>{sumInvoiceLinePlans(invoice.line_items)}</td> : null}
               <td>{formatMoney(sumInvoiceLineHa(invoice.line_items))}</td>
               <td />

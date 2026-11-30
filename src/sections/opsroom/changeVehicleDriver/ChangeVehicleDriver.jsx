@@ -127,8 +127,8 @@ export default function ChangeVehicleDriver() {
           <p className="cvd-kicker">Operations</p>
           <h1 className="cvd-title">Change vehicle driver</h1>
           <p className="cvd-sub">
-            Assign primary and optional secondary drivers for KWIL (own) vehicles. The morning driver
-            must end their trip before the other can start meter reading.
+            Assign primary and optional secondary drivers for KWIL (own) vehicles. Either driver may
+            start; whoever has an open trip must end meter reading before the other can start.
           </p>
         </div>
         <div className="cvd-hero-stats">

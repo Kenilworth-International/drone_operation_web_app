@@ -29,7 +29,9 @@ export function stripFuelSurchargeLines(lineItems) {
 }
 
 /**
- * Insert a fuel surcharge row under each Spray service line (same estate QTY).
+ * Insert fuel surcharge row(s).
+ * - Summary settlement lines: one plantation-level fuel row under Spray.
+ * - Estate lines (pre / legacy): one fuel row under each Spray estate line.
  */
 export function appendFuelSurchargeLines(
   lineItems,
@@ -43,6 +45,47 @@ export function appendFuelSurchargeLines(
 
   const ratePerHa = fuelSurchargeRatePerHa(price, baseFuelPrice, litersPerHa);
   if (ratePerHa === 0) return baseLines;
+
+  const isSummary = baseLines.some(
+    (li) => li.line_style === 'summary' || li.estate_id == null || li.estate_id === ''
+  );
+
+  if (isSummary) {
+    const result = [];
+    let sprayQty = 0;
+    let sprayDate = null;
+    let monthHint = '';
+    for (const line of baseLines) {
+      result.push(line);
+      if (line.mission_type !== 'Spray' || !(Number(line.qty) > 0)) continue;
+      sprayQty = round2(sprayQty + (Number(line.qty) || 0));
+      sprayDate = line.date || sprayDate;
+      monthHint = line.description || monthHint;
+    }
+    if (sprayQty > 0) {
+      const monthMatch = String(monthHint).match(/-([A-Za-z]+)\s*$/);
+      const month = monthMatch ? monthMatch[1] : '';
+      result.push({
+        date: sprayDate,
+        activity: 'Spraying-Plantation',
+        description: month ? `Fuel Surcharge -${month}` : 'Fuel Surcharge',
+        qty: sprayQty,
+        plan_count: null,
+        rate: ratePerHa,
+        amount: round2(sprayQty * ratePerHa),
+        sku: '',
+        mission_type: 'FuelSurcharge',
+        line_type: 'fuel_surcharge',
+        line_style: 'summary',
+        parent_mission_type: 'Spray',
+        estate_id: null,
+        fuel_price: price,
+        fuel_base_price: Number(baseFuelPrice),
+        fuel_liters_per_ha: Number(litersPerHa),
+      });
+    }
+    return result;
+  }
 
   const result = [];
   for (const line of baseLines) {

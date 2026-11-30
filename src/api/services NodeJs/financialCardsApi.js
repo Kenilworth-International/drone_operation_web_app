@@ -127,13 +127,14 @@ export const financialCardsApi = baseApi.injectEndpoints({
 
     // Get all cards
     getCards: builder.query({
-      queryFn: async () => {
+      queryFn: async (arg = {}) => {
         try {
+          const status = String(arg?.status || 'active').toLowerCase();
           const result = await nodeBackendBaseQuery(
             {
               url: '/api/financial-cards/cards/get-all',
               method: 'POST',
-              body: {},
+              body: { status },
             },
             {},
             {}
@@ -205,13 +206,19 @@ export const financialCardsApi = baseApi.injectEndpoints({
       invalidatesTags: ['FinancialCards'],
     }),
 
-    // Delete/Deactivate card
+    // Delete/Deactivate card — activated: 0 deactive, 2 canceled, 3 expired
     deleteCard: builder.mutation({
-      queryFn: async (id) => {
+      queryFn: async (arg) => {
+        const id = typeof arg === 'object' && arg != null ? arg.id : arg;
+        const activated =
+          typeof arg === 'object' && arg != null && arg.activated != null
+            ? Number(arg.activated)
+            : 0;
         const result = await nodeBackendBaseQuery(
           {
-            url: `/api/financial-cards/cards/${id}`,
+            url: `/api/financial-cards/cards/${id}?activated=${encodeURIComponent(activated)}`,
             method: 'DELETE',
+            body: { activated },
           },
           {},
           {}

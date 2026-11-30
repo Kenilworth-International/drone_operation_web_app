@@ -571,7 +571,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: 10050;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
 }
 
 /* Sit above Transport HR / nested parent overlays (same 2000 base). */
@@ -592,6 +595,9 @@
 
 .update-popup-card-master-data {
   width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  margin: auto;
   background: #ffffff;
   border-radius: 12px;
   padding: 16px;

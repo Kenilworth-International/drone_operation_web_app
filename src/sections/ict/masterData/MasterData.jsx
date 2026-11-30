@@ -65,6 +65,7 @@ import LocationHierarchyPanel from './LocationHierarchyPanel';
 import FuelTypesMasterPanel from './FuelTypesMasterPanel';
 import IncidentTypesMasterPanel from './IncidentTypesMasterPanel';
 import IncidentEquipmentMasterPanel from './IncidentEquipmentMasterPanel';
+import JobRolesMasterPanel from './JobRolesMasterPanel';
 import { useSendMessageMutation } from '../../../api/services/authApi';
 import {
   useGetInvoiceOrganizationsQuery,
@@ -971,6 +972,7 @@ const MasterData = ({ mode = 'full' }) => {
               { key: 'chemicals', label: 'Chemicals' },
               { key: 'incidentTypes', label: 'Incident Types' },
               { key: 'incidentEquipment', label: 'Incident Equipment' },
+              { key: 'jobRoles', label: 'Job Roles' },
               { key: 'workingTimes', label: 'Working Times' },
               { key: 'hrMasterOptions', label: 'HR Master Options' },
               { key: 'kpiDefinitions', label: 'KPI Definitions' },
@@ -1297,6 +1299,10 @@ const MasterData = ({ mode = 'full' }) => {
 
             {selectedMasterModule === 'incidentTypes' && (
               <IncidentTypesMasterPanel onMessage={setQuickMessage} />
+            )}
+
+            {selectedMasterModule === 'jobRoles' && (
+              <JobRolesMasterPanel onMessage={setQuickMessage} />
             )}
 
             {selectedMasterModule === 'incidentEquipment' && (

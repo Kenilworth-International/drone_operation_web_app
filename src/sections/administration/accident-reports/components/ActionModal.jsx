@@ -1,9 +1,9 @@
 import React from 'react';
-import { FaTimes } from 'react-icons/fa';
+import { FaTimes, FaSpinner } from 'react-icons/fa';
 
 const TITLES = {
   decline: 'Decline incident report',
-  recommend_investigation: 'Recommend investigation to HR',
+  recommend_investigation: 'Confirm open inquiry',
   start_investigation: 'Start investigation',
   investigation_notes: 'Update investigation notes',
   submit_review: 'Submit investigation for review',
@@ -19,6 +19,7 @@ export default function ActionModal({
   onChange,
   onClose,
   onSubmit,
+  submitting = false,
 }) {
   const title = TITLES[actionType] || 'Incident action';
   const isDecline = actionType === 'decline';
@@ -55,45 +56,11 @@ export default function ActionModal({
           ) : null}
 
           {isRecommend ? (
-            <>
-              <p className="accidentreports-action-hint">
-                Fleet recommends that HR open an investigation. HR creates the investigation after the workshop accident report is submitted.
-              </p>
-              <div className="accidentreports-form-group">
-                <label htmlFor="rec-reason">Reason / recommendation *</label>
-                <textarea
-                  id="rec-reason"
-                  value={form.notes}
-                  onChange={(e) => onChange({ ...form, notes: e.target.value })}
-                  required
-                  className="accidentreports-form-textarea"
-                  rows="3"
-                  placeholder="Why should HR investigate?"
-                />
-              </div>
-              <div className="accidentreports-form-group">
-                <label htmlFor="rec-fault">Suspected fault</label>
-                <textarea
-                  id="rec-fault"
-                  value={form.suspected_fault || ''}
-                  onChange={(e) => onChange({ ...form, suspected_fault: e.target.value })}
-                  className="accidentreports-form-textarea"
-                  rows="2"
-                  placeholder="What appears to have gone wrong"
-                />
-              </div>
-              <div className="accidentreports-form-group">
-                <label htmlFor="rec-who">Who may be at fault</label>
-                <input
-                  id="rec-who"
-                  type="text"
-                  value={form.who_at_fault || ''}
-                  onChange={(e) => onChange({ ...form, who_at_fault: e.target.value })}
-                  className="accidentreports-form-select"
-                  placeholder="Pilot / operations / equipment / unknown"
-                />
-              </div>
-            </>
+            <p className="accidentreports-action-hint">
+              Open an inquiry case for this incident? Draft Workshop (Doc A) and HR Inquiry (Doc B)
+              reports will be created. Workshop and HR can work in parallel; HR finalizes after the
+              workshop report is submitted.
+            </p>
           ) : null}
 
           {isStartInv || isNotes ? (
@@ -139,22 +106,35 @@ export default function ActionModal({
               <p className="accidentreports-action-hint">
                 Approval sends this incident to Maintenance for the technician. Investigation may continue in parallel if still open.
               </p>
-              <div className="accidentreports-form-group">
-                <label htmlFor="technician-id">Technician *</label>
-                <select
-                  id="technician-id"
-                  value={form.technician_id}
-                  onChange={(e) => onChange({ ...form, technician_id: e.target.value })}
-                  required
-                  className="accidentreports-form-select"
-                >
-                  <option value="">Select technician</option>
-                  {technicians.map((tech) => (
-                    <option key={tech.id} value={tech.id}>
-                      {tech.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="accidentreports-form-row">
+                <div className="accidentreports-form-group">
+                  <label htmlFor="technician-id">Technician *</label>
+                  <select
+                    id="technician-id"
+                    value={form.technician_id}
+                    onChange={(e) => onChange({ ...form, technician_id: e.target.value })}
+                    required
+                    className="accidentreports-form-select"
+                  >
+                    <option value="">Select technician</option>
+                    {technicians.map((tech) => (
+                      <option key={tech.id} value={tech.id}>
+                        {tech.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="accidentreports-form-group">
+                  <label htmlFor="scheduled-date">Scheduled date *</label>
+                  <input
+                    id="scheduled-date"
+                    type="date"
+                    value={form.scheduled_date}
+                    onChange={(e) => onChange({ ...form, scheduled_date: e.target.value })}
+                    required
+                    className="accidentreports-form-input"
+                  />
+                </div>
               </div>
               <div className="accidentreports-form-group">
                 <label htmlFor="maintenance-description">Suggestions / instructions *</label>
@@ -168,36 +148,32 @@ export default function ActionModal({
                   placeholder="Guidance for the technician"
                 />
               </div>
-              <div className="accidentreports-form-group">
-                <label htmlFor="scheduled-date">Scheduled date *</label>
-                <input
-                  id="scheduled-date"
-                  type="date"
-                  value={form.scheduled_date}
-                  onChange={(e) => onChange({ ...form, scheduled_date: e.target.value })}
-                  required
-                  className="accidentreports-form-input"
-                />
-              </div>
             </>
           ) : null}
 
           <div className="accidentreports-form-actions">
-            <button type="button" onClick={onClose} className="accidentreports-button-secondary">
+            <button type="button" onClick={onClose} className="accidentreports-button-secondary" disabled={submitting}>
               Cancel
             </button>
-            <button type="submit" className="accidentreports-button-primary">
-              {isDecline
+            <button type="submit" className="accidentreports-button-primary" disabled={submitting} aria-busy={submitting}>
+              {submitting ? (
+                <>
+                  <FaSpinner className="accidentreports-btn-spinner" aria-hidden />
+                  Working…
+                </>
+              ) : isDecline
                 ? 'Decline report'
-                : isApprove
-                  ? 'Approve & send to technician'
-                  : isCompleteInv
-                    ? 'Complete investigation'
-                    : isSubmitReview
-                      ? 'Submit for review'
-                      : isStartInv
-                        ? 'Start investigation'
-                        : 'Save'}
+                : isRecommend
+                  ? 'Confirm open inquiry'
+                  : isApprove
+                    ? 'Approve & send to technician'
+                    : isCompleteInv
+                      ? 'Complete investigation'
+                      : isSubmitReview
+                        ? 'Submit for review'
+                        : isStartInv
+                          ? 'Start investigation'
+                          : 'Save'}
             </button>
           </div>
         </form>

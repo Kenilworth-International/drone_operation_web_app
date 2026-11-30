@@ -145,7 +145,7 @@ export const dayEndProcessApi = baseApi.injectEndpoints({
       invalidatesTags: ['DayEndProcess', 'TaskCancelStatus'],
     }),
 
-    // Reset pilot cancel - Reset pilot canceled task to pending
+    // Reset pilot task (cancel or wrong submission) back to pending
     resetPilotCancel: builder.mutation({
       queryFn: async ({ taskId }) => {
         try {

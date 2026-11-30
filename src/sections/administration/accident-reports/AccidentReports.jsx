@@ -75,6 +75,7 @@ const IncidentReportsPage = () => {
           onChange={page.setActionForm}
           onClose={page.closeAction}
           onSubmit={page.submitAction}
+          submitting={page.actionSubmitting}
         />
       ) : null}
     </div>

@@ -34,25 +34,57 @@ export function getWorkflowStage(report) {
   return 'pending';
 }
 
+export function getInquiryInfo(report) {
+  const id = report?.hr_investigation_id != null ? Number(report.hr_investigation_id) : null;
+  if (!id) return null;
+  const status = report.hr_investigation_status || 'open';
+  return {
+    id,
+    status,
+    label: `Inquiry #${id}`,
+    statusLabel: status === 'completed' ? 'completed' : status === 'closed' ? 'closed' : 'open',
+  };
+}
+
+export function hasOpenInquiry(report) {
+  if (report?.has_open_inquiry) return true;
+  const id = report?.hr_investigation_id;
+  if (id == null || id === '') return false;
+  return report?.hr_investigation_status !== 'closed';
+}
+
 export function getActionStatus(report) {
   const stage = getWorkflowStage(report);
   const maintenanceId = report?.maintenance_id || report?.maintenanceId;
+  const inquiry = getInquiryInfo(report);
+
+  // Prefer inquiry label when case is open and incident not declined/repaired yet
+  if (inquiry && (stage === 'pending' || stage === 'investigating' || stage === 'review')) {
+    const suffix = inquiry.statusLabel === 'completed' ? ' · done' : '';
+    return { key: 'investigating', label: `Inquiry #${inquiry.id}${suffix}` };
+  }
+
   switch (stage) {
     case 'declined':
       return { key: 'declined', label: 'Declined' };
     case 'investigating':
-      return { key: 'investigating', label: 'Investigating' };
+      return { key: 'investigating', label: inquiry ? `Inquiry #${inquiry.id}` : 'Investigating' };
     case 'review':
-      return { key: 'review', label: 'Investigation review' };
+      return { key: 'review', label: inquiry ? `Review · #${inquiry.id}` : 'Review' };
     case 'approved':
-      return { key: 'approved', label: 'Approved' };
+      return {
+        key: 'approved',
+        label: inquiry ? `Approved · #${inquiry.id}` : 'Approved',
+      };
     case 'in_repair':
       return {
         key: 'repair',
-        label: maintenanceId ? `In repair #${maintenanceId}` : 'In repair',
+        label: maintenanceId
+          ? `Repair #${maintenanceId}${inquiry ? ` · #${inquiry.id}` : ''}`
+          : (inquiry ? `Repair · #${inquiry.id}` : 'In repair'),
       };
     default:
-      return { key: 'pending', label: 'Pending review' };
+      return { key: 'pending', label: 'Pending' };
   }
 }
 
@@ -64,12 +96,15 @@ export function getAvailableActions(report) {
     return actions;
   }
 
-  // Fleet no longer runs investigation — recommend to HR instead
+  const canRecommend = !hasOpenInquiry(report);
+
+  // Fleet no longer runs investigation — recommend to HR instead (once)
   if (stage === 'pending' || stage === 'investigating' || stage === 'review') {
-    actions.push('decline', 'recommend_investigation', 'approve');
+    actions.push('decline');
+    if (canRecommend) actions.push('recommend_investigation');
+    actions.push('approve');
   } else if (stage === 'approved' || stage === 'in_repair') {
-    // Approve already done; recommend still allowed if HR not yet notified
-    actions.push('recommend_investigation');
+    if (canRecommend) actions.push('recommend_investigation');
   }
 
   return actions;

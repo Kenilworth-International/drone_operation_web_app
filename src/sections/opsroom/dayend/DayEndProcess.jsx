@@ -514,20 +514,22 @@ const DayEndProcess = () => {
     setShowCancelPopup(true);
   };
 
-  // Handle pilot cancel reset
+  // Clear pilot cancel / wrong submission and return task to pilot pending
   const handleResetPilotCancel = async (fieldId, task) => {
-    if (!window.confirm('Are you sure you want to reset the pilot cancel status? The task will be set back to pending.')) {
+    if (
+      !window.confirm(
+        'Reset this task to pilot pending? Pilot cancel, partial reason, spray submission, and waypoint data will be cleared so the pilot can enter again.'
+      )
+    ) {
       return;
     }
     setCancelSubmitting(true);
     try {
       await resetPilotCancel({ taskId: task.task_id }).unwrap();
-      toast.success('Pilot cancel reset successfully');
-      // Refresh cancel status map
+      toast.success('Pilot task reset to pending');
       if (selectedMission) {
         fetchCancelStatus(selectedMission.id);
       }
-      // Refresh field tasks
       if (fieldId && selectedMission) {
         const taskResult = await fetchTasksByPlanAndField(
           { planId: selectedMission.id, fieldId },
@@ -542,7 +544,7 @@ const DayEndProcess = () => {
         }
       }
     } catch (err) {
-      toast.error(err?.data?.message || 'Failed to reset pilot cancel');
+      toast.error(err?.data?.message || 'Failed to reset pilot task');
     } finally {
       setCancelSubmitting(false);
     }
@@ -1711,6 +1713,20 @@ const DayEndProcess = () => {
                               const hasPilotPartial = Number(cancelInfo.pilot_partial_id) > 0;
                               const hasOpsCancel = Number(cancelInfo.ops_cancel_id) > 0;
                               const isCancelled = hasPilotCancel || hasOpsCancel;
+                              const statusText = String(task.task_status_text || '').toLowerCase();
+                              const hasPilotMetrics =
+                                Number(task.task_fieldArea) > 0 ||
+                                Number(task.task_sprayedArea) > 0 ||
+                                Number(task.task_obstacleArea) > 0 ||
+                                Number(task.task_marginArea) > 0 ||
+                                Number(task.task_sprayedLiters) > 0 ||
+                                Boolean(task.task_image);
+                              const canPilotReset =
+                                hasPilotCancel ||
+                                hasPilotPartial ||
+                                statusText === 'cancel' ||
+                                statusText === 'complete' ||
+                                hasPilotMetrics;
 
                               return (
                                 <article
@@ -1901,10 +1917,12 @@ const DayEndProcess = () => {
                                     >
                                       {hasOpsCancel ? 'Edit Cancel' : 'Cancel'}
                                     </button>
-                                    {hasPilotCancel && (
+                                    {canPilotReset && (
                                       <button
                                         className="dep-task-btn dep-task-btn--reset"
                                         onClick={() => handleResetPilotCancel(field.field_id, task)}
+                                        disabled={cancelSubmitting}
+                                        title="Clear pilot data and set task back to pending"
                                       >
                                         Pilot Reset
                                       </button>

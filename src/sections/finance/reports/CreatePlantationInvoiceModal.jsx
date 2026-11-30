@@ -198,16 +198,16 @@ export default function CreatePlantationInvoiceModal({
             pre_invoice_id: linkedPreInvoiceId || undefined,
             mission_filter: missionFilter || 'all',
           }).unwrap();
-          const rows = workSummaryRowsRef.current;
-          if (rows?.length) {
-            data = mergeDraftWithWorkSummaryLines(data, {
-              rows,
-              estateIds: estates,
-              estateMeta: estateMetaRef.current,
-              plantation: data?.plantation,
-              missionFilter: missionFilter || 'all',
-            });
-          }
+          data = mergeDraftWithWorkSummaryLines(data, {
+            summaryStyle: true,
+            rows: workSummaryRowsRef.current,
+            estateIds: estates,
+            estateMeta: estateMetaRef.current,
+            plantation: data?.plantation,
+            missionFilter: missionFilter || 'all',
+            periodEnd: endDate,
+            endDate,
+          });
         } else {
           data = await fetchDraft({
             plantation_id: plantationId,
@@ -217,11 +217,14 @@ export default function CreatePlantationInvoiceModal({
             mission_filter: missionFilter || 'all',
           }).unwrap();
           data = mergeDraftWithWorkSummaryLines(data, {
+            summaryStyle: true,
             rows: workSummaryRowsRef.current,
             estateIds: estates,
             estateMeta: estateMetaRef.current,
             plantation: data?.plantation,
             missionFilter: missionFilter || 'all',
+            periodEnd: endDate,
+            endDate,
           });
         }
 
@@ -673,7 +676,13 @@ export default function CreatePlantationInvoiceModal({
       }).unwrap();
 
       toast.success(
-        isPre ? 'Pre-invoice created' : isCreditNote ? 'Credit note created' : 'Final invoice created'
+        isPre
+          ? 'Pre-invoice created'
+          : isCreditNote
+            ? 'Credit note created'
+            : hasPreCoverage
+              ? 'Settlement invoice created (balance)'
+              : 'Settlement invoice created (full)'
       );
       const full = await loadInvoice(created.id).unwrap();
       onCreated?.(full);
@@ -697,13 +706,14 @@ export default function CreatePlantationInvoiceModal({
 
   if (!open) return null;
 
+  const hasPreCoverage = coverage > 0.009;
   const title = isPre
     ? 'Create Pre-Invoice (Advance)'
     : isCreditNote
       ? 'Create Credit Note'
-      : mode === 'final'
-        ? 'Create Final Invoice'
-        : 'Create Tax Invoice';
+      : hasPreCoverage
+        ? 'Create Settlement Invoice (balance)'
+        : 'Create Settlement Invoice (full)';
 
   const activeConflict = draft?.active_conflict || null;
   const createBlocked = Boolean(activeConflict) || draft?.can_create === false;
@@ -913,16 +923,24 @@ export default function CreatePlantationInvoiceModal({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="inv-no">Invoice No</label>
+                  <label htmlFor="inv-no">{isCreditNote ? 'Credit Note No' : 'Invoice No'}</label>
                   <input
                     id="inv-no"
                     className="plantation-invoice-input-readonly"
                     value={invoiceNo}
                     readOnly
                     aria-readonly="true"
-                    title="Format: YYMMM_CODE_#### (e.g. 26NOV_BTE_0001). Assigned on create."
+                    title={
+                      isCreditNote
+                        ? 'Credit notes use CN66, CN134, … (separate from settlement invoice numbers).'
+                        : 'Format: YYMMM_CODE_#### (e.g. 26NOV_BTE_0001). Assigned on create.'
+                    }
                   />
-                  {!draft?.plantation?.plantation_code ? (
+                  {isCreditNote ? (
+                    <small style={{ color: '#64748b', display: 'block', marginTop: 4 }}>
+                      Credit notes use CN## (not the settlement invoice number style).
+                    </small>
+                  ) : !draft?.plantation?.plantation_code ? (
                     <small style={{ color: '#b45309', display: 'block', marginTop: 4 }}>
                       Set plantation code under Corporate Customer before creating.
                     </small>
@@ -1105,10 +1123,12 @@ export default function CreatePlantationInvoiceModal({
                 <table className="plantation-invoice-preview-table">
                   <thead>
                     <tr>
+                      {isFinal ? <th>Date</th> : null}
                       <th>Activity</th>
+                      <th>Description</th>
                       {isPre ? <th className="num">Plans</th> : null}
                       <th className="num">Ha</th>
-                      <th className="num">Rate (per Ha)</th>
+                      <th className="num">Rate</th>
                       <th className="num">Amount</th>
                     </tr>
                   </thead>
@@ -1120,8 +1140,17 @@ export default function CreatePlantationInvoiceModal({
                           key={`${row.estate_id ?? 'e'}-${row.mission_type}-${row.line_type || 'line'}-${idx}`}
                           className={isFuel ? 'plantation-invoice-fuel-row' : ''}
                         >
+                          {isFinal ? (
+                            <td>
+                              {row.date
+                                ? String(row.date).slice(0, 10).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
+                                : invoiceDate
+                                  ? String(invoiceDate).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
+                                  : '—'}
+                            </td>
+                          ) : null}
+                          <td>{row.activity}</td>
                           <td>
-                            <div>{row.activity}</div>
                             <small style={{ color: '#64748b' }}>{row.description}</small>
                           </td>
                           {isPre ? (
@@ -1142,7 +1171,9 @@ export default function CreatePlantationInvoiceModal({
                   </tbody>
                   <tfoot>
                     <tr className="plantation-invoice-preview-totals-row">
+                      {isFinal ? <td /> : null}
                       <td>Total</td>
+                      <td />
                       {isPre ? (
                         <td className="num">{sumInvoiceLinePlans(displayDraft.line_items)}</td>
                       ) : null}
@@ -1187,13 +1218,17 @@ export default function CreatePlantationInvoiceModal({
                         </div>
                       ) : null}
                       <div className="balance">
-                        <span>{isCreditNote ? 'Credit amount' : 'Net balance due'}</span>
+                        <span>
+                          {isCreditNote
+                            ? 'Credit amount (balance)'
+                            : 'Settlement balance due'}
+                        </span>
                         <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
                       </div>
                     </>
                   ) : (
                     <div className="balance">
-                      <span>Balance due</span>
+                      <span>Balance due (full — no pre-invoice)</span>
                       <span>LKR {formatMoney(preview.total)}</span>
                     </div>
                   )}
@@ -1231,7 +1266,9 @@ export default function CreatePlantationInvoiceModal({
                 ? 'Send pre-invoice'
                 : isCreditNote
                   ? 'Send credit note'
-                  : 'Create final invoice'}
+                  : hasPreCoverage
+                    ? 'Create settlement (balance)'
+                    : 'Create settlement (full)'}
           </button>
         </footer>
       </div>

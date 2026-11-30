@@ -161,9 +161,17 @@ export default function DetailModal({
             <section className="accidentreports-detail-section">
               <h3>Investigation & approval</h3>
               <p style={{ marginTop: 0, color: '#5b6b7c', fontSize: 13 }}>
-                Formal investigations run in HR from Fleet recommendations. Workshop must submit the accident report before HR can open a case.
+                Fleet recommend opens an investigation case right away. Workshop fills the accident report while HR drafts the inquiry; HR finalizes after the workshop report is submitted.
               </p>
               <div className="accidentreports-detail-grid">
+                <DetailField
+                  label="HR inquiry case"
+                  value={
+                    report.hr_investigation_id
+                      ? `#${report.hr_investigation_id} (${report.hr_investigation_status || 'open'})`
+                      : 'Not opened yet'
+                  }
+                />
                 <DetailField
                   label="Investigation (legacy)"
                   value={

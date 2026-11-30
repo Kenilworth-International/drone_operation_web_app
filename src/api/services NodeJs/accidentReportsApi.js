@@ -276,7 +276,7 @@ export const accidentReportsApi = baseApi.injectEndpoints({
           return { error: { status: 'FETCH_ERROR', error: error.message } };
         }
       },
-      invalidatesTags: ['AccidentReports', 'InvestigationRecommendations'],
+      invalidatesTags: ['AccidentReports', 'InvestigationRecommendations', 'HrInvestigations', 'WorkshopAccidentReports'],
     }),
 
     // Get pilots for filter dropdown

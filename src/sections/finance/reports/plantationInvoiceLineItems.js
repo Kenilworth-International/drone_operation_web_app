@@ -12,6 +12,34 @@ export function activityLabel(missionType, estateName = '') {
   return `Service: ${missionType} - ${name}`;
 }
 
+export function summaryActivityLabel(missionType) {
+  if (missionType === 'Spray') return 'Spraying-Plantation';
+  if (missionType === 'Spread') return 'Spreading-Plantation';
+  if (missionType === 'Scout') return 'Scouting-Plantation';
+  return `${missionType}-Plantation`;
+}
+
+export function periodMonthName(periodLabelOrEnd) {
+  const raw = String(periodLabelOrEnd || '').trim();
+  const iso = raw.match(/^(\d{4})-(\d{2})/);
+  if (iso) {
+    const d = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, 1));
+    return d.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+  }
+  const fromLabel = raw.match(/Month of\s+([A-Za-z]+)/i);
+  if (fromLabel) return fromLabel[1];
+  return raw.split(/\s+/)[0] || '';
+}
+
+export function summaryDescription(missionType, periodLabelOrEnd) {
+  const month = periodMonthName(periodLabelOrEnd);
+  if (missionType === 'Spray') return `Drone Application -${month}`;
+  if (missionType === 'Spread') return `Spreading Application -${month}`;
+  if (missionType === 'Scout') return `Scouting Application -${month}`;
+  if (missionType === 'FuelSurcharge') return `Fuel Surcharge -${month}`;
+  return `${missionType} -${month}`;
+}
+
 function rateForMission(plantation, mission) {
   if (mission === 'Spread') return plantation?.spread_rate;
   if (mission === 'Scout') return plantation?.scout_rate;
@@ -139,10 +167,97 @@ export function applyMissionRatesToLineItems(lineItems, { sprayRate, spreadRate,
   return { line_items: next, subtotal };
 }
 
+/**
+ * Final settlement / credit note: one summary line per mission (not estate-by-estate).
+ */
+export function buildSettlementSummaryLineItems({
+  rows,
+  estateIds,
+  plantation,
+  periodLabel,
+  periodEnd,
+  invoiceDate,
+  missionFilter = 'all',
+  billingHa,
+}) {
+  if (!plantation) return [];
+  const selectedIds = (estateIds || [])
+    .map((id) => Number(id))
+    .filter((id) => Number.isFinite(id) && id > 0);
+  const totals = { Spray: 0, Spread: 0, Scout: 0 };
+
+  if (rows?.length && selectedIds.length) {
+    for (const row of rows) {
+      const mission = row.missionType;
+      if (mission !== 'Spray' && mission !== 'Spread' && mission !== 'Scout') continue;
+      if (missionFilter !== 'all' && mission !== missionFilter) continue;
+      const estateId = Number(row.estateId);
+      if (!selectedIds.includes(estateId)) continue;
+      totals[mission] += Number(row.billingExtent) || 0;
+    }
+  } else if (billingHa) {
+    totals.Spray = Number(billingHa.Spray) || 0;
+    totals.Spread = Number(billingHa.Spread) || 0;
+    totals.Scout = Number(billingHa.Scout) || 0;
+  }
+
+  const serviceDate = String(invoiceDate || periodEnd || '').slice(0, 10) || null;
+  const monthSource = periodEnd || periodLabel;
+  const lineItems = [];
+  for (const mission of ['Spray', 'Spread', 'Scout']) {
+    if (missionFilter !== 'all' && mission !== missionFilter) continue;
+    const qty = round2(totals[mission] || 0);
+    if (qty <= 0) continue;
+    const rate = rateForMission(plantation, mission);
+    if (rate == null) continue;
+    const rateNum = Number(rate);
+    if (!Number.isFinite(rateNum)) continue;
+    lineItems.push({
+      date: serviceDate,
+      activity: summaryActivityLabel(mission),
+      description: summaryDescription(mission, monthSource),
+      qty,
+      rate: rateNum,
+      amount: round2(qty * rateNum),
+      sku: '',
+      mission_type: mission,
+      line_style: 'summary',
+      estate_id: null,
+      estate_name: null,
+    });
+  }
+  return lineItems;
+}
+
 /** Prefer work-summary / per-estate API data over merged single-line drafts. */
 export function mergeDraftWithWorkSummaryLines(draft, options) {
   if (!draft) return draft;
   const periodLabel = draft.period_label;
+
+  // Final settlement / credit note: keep plantation-level summary (sample table style).
+  if (options?.summaryStyle || draft.document_style === 'settlement_summary') {
+    const summaryLines = buildSettlementSummaryLineItems({
+      rows: options.rows,
+      estateIds: options.estateIds,
+      plantation: options.plantation || draft.plantation,
+      periodLabel,
+      periodEnd: options.periodEnd || draft.period_end || options.endDate,
+      invoiceDate: options.invoiceDate,
+      missionFilter: options.missionFilter,
+      billingHa: draft.billing_ha,
+    });
+    if (summaryLines.length) {
+      const subtotal = round2(summaryLines.reduce((s, li) => s + (Number(li.amount) || 0), 0));
+      return {
+        ...draft,
+        document_style: 'settlement_summary',
+        line_items: summaryLines,
+        subtotal,
+      };
+    }
+    return { ...draft, document_style: 'settlement_summary' };
+  }
+
   let clientLines = buildInvoiceLineItemsFromWorkSummary({
     ...options,
     periodLabel,

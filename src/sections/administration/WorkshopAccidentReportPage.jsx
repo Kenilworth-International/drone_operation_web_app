@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { FaSpinner } from 'react-icons/fa';
 import {
   useGetWorkshopAccidentReportByIdQuery,
   useSaveWorkshopAccidentReportMutation,
   useSubmitWorkshopAccidentReportMutation,
 } from '../../api/services NodeJs/investigationWorkflowApi';
+import { withCurrentWingSearch } from '../../config/wingRouteGuard';
+import { getResourceUrl } from './accident-reports/utils/media';
+import WorkshopAccidentReportPrint from '../hr&admin/investigations/print/WorkshopAccidentReportPrint';
 import '../../styles/maintenance.css';
 import './workshopAccidentReport.css';
 
@@ -12,22 +16,6 @@ const YES_NO = [
   { value: '', label: '—' },
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
-];
-
-const CHECKLIST_Q = [
-  { key: 'landing_pad_suitable', label: 'Was the landing pad selected by you suitable for that purpose?' },
-  { key: 'landing_pad_clear_6m', label: 'Was the landing pad free from obstacles within a radius of at least 6 metres?' },
-  { key: 'airworthiness_inspected', label: 'Before flight, was the aircraft thoroughly inspected for airworthiness?' },
-  { key: 'drone_sticks_360', label: 'Were the 360° inspections of the Drone Sticks carried out properly?' },
-  { key: 'control_system_settings', label: 'Were all the settings of the aircraft’s control system checked?' },
-  { key: 'camera_settings', label: 'Were the aircraft’s camera settings checked for correctness?' },
-  { key: 'terrain_follow', label: 'Was the Terrain Follow setting of the aircraft activated?' },
-  { key: 'obstacle_bypass', label: 'Was the Obstacle Bypass setting of the aircraft activated?' },
-  { key: 'inflight_check', label: 'Did you carry out an in-flight check of the aircraft?' },
-  { key: 'boundary_obstacles', label: 'Were Boundary Obstacles identified and marked?' },
-  { key: 'inner_obstacles', label: 'Were Inner Obstacles identified and marked?' },
-  { key: 'lines_buildings', label: 'Were high-voltage / telephone / railway lines and buildings identified and marked?' },
-  { key: 'flight_path_clear', label: 'Was the flight path from Home Point free from obstacles?' },
 ];
 
 const EMPTY_FORM = {
@@ -41,20 +29,25 @@ const EMPTY_FORM = {
   persons_injured: '',
   injury_occurred: '',
   property_damaged: '',
-  checklist: {},
-  pilot_description: '',
-  pilot_declaration_date: '',
-  sketch_notes: '',
-  investigation_notes_workshop: '',
   investigating_officer_cert: '',
   accident_cause: '',
   recommended_action_against_pilot: '',
   investigating_officer_date: '',
-  damaged_items_cert_date: '',
-  pilot_ack_date: '',
-  flight_ops_date: '',
+  practical_check_done: '',
+  practical_check_notes: '',
+  practical_check_date: '',
   technical_officer_date: '',
+  estate_work_affected: '',
+  pilot_liable_name: '',
 };
+
+function todayYmd() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 function getUserId() {
   try {
@@ -64,9 +57,83 @@ function getUserId() {
   }
 }
 
+function formatIncidentWhen(incident) {
+  if (!incident) return '—';
+  const date = incident.date ? String(incident.date).split('T')[0] : '';
+  const time = incident.time != null ? String(incident.time).slice(0, 5) : '';
+  return [date, time].filter(Boolean).join(' · ') || '—';
+}
+
+function IncidentSnapshot({ incident }) {
+  if (!incident) {
+    return (
+      <div className="war-incident-snapshot war-incident-snapshot--empty">
+        No pilot incident record linked to this report.
+      </div>
+    );
+  }
+
+  const media = [
+    incident.image_1_url || incident.image_1,
+    incident.image_2_url || incident.image_2,
+  ].filter(Boolean);
+  const voices = [
+    incident.voice_note_1_url || incident.voice_note_1,
+    incident.voice_note_2_url || incident.voice_note_2,
+  ].filter(Boolean);
+  const video = incident.video_1_url || incident.video_1;
+
+  return (
+    <div className="war-incident-snapshot">
+      <div className="war-incident-snapshot__head">
+        <h2>Pilot-submitted incident</h2>
+        <p>Read-only — what the pilot filed. Workshop verifies details and records inspection / loss below.</p>
+      </div>
+      <div className="war-incident-snapshot__grid">
+        <div><span>Incident</span><strong>#{incident.id}</strong></div>
+        <div><span>Pilot</span><strong>{incident.pilot_name || '—'}</strong></div>
+        <div><span>When</span><strong>{formatIncidentWhen(incident)}</strong></div>
+        <div><span>Estate</span><strong>{incident.estate_name || '—'}</strong></div>
+        <div><span>Type</span><strong>{incident.incident_type_name || incident.type || '—'}</strong></div>
+        <div><span>Equipment</span><strong>{incident.equipment_type_name || '—'}</strong></div>
+        <div><span>Serial</span><strong>{incident.device_serial || '—'}</strong></div>
+        <div><span>Task</span><strong>{incident.task != null ? `#${incident.task}` : '—'}</strong></div>
+      </div>
+      {incident.investigation_notes ? (
+        <div className="war-incident-snapshot__notes">
+          <span>Pilot notes (from incident)</span>
+          <p>{incident.investigation_notes}</p>
+        </div>
+      ) : null}
+      {(media.length || voices.length || video) ? (
+        <div className="war-incident-snapshot__media">
+          {media.map((url, i) => (
+            <a key={`img-${i}`} href={getResourceUrl(url)} target="_blank" rel="noreferrer">
+              Photo {i + 1}
+            </a>
+          ))}
+          {voices.map((url, i) => (
+            <a key={`v-${i}`} href={getResourceUrl(url, 'ACCIDENT_VOICE')} target="_blank" rel="noreferrer">
+              Voice {i + 1}
+            </a>
+          ))}
+          {video ? (
+            <a href={getResourceUrl(video, 'ACCIDENT_VIDEO')} target="_blank" rel="noreferrer">
+              Screen video
+            </a>
+          ) : null}
+        </div>
+      ) : (
+        <p className="war-incident-snapshot__muted">No media attached on the pilot report.</p>
+      )}
+    </div>
+  );
+}
+
 export default function WorkshopAccidentReportPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: report, isLoading, refetch } = useGetWorkshopAccidentReportByIdQuery(id, { skip: !id });
   const [saveReport, { isLoading: saving }] = useSaveWorkshopAccidentReportMutation();
   const [submitReport, { isLoading: submitting }] = useSubmitWorkshopAccidentReportMutation();
@@ -75,13 +142,21 @@ export default function WorkshopAccidentReportPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [damagedItems, setDamagedItems] = useState([{ damaged_item: '', quantity: 1, item_value: '', remarks: '', recommended_action: '' }]);
   const [message, setMessage] = useState('');
+  const [showPrint, setShowPrint] = useState(false);
 
+  const viewOnly = new URLSearchParams(location.search).get('view') === '1';
   const submitted = report?.status === 'submitted';
+  const readOnly = viewOnly || submitted;
 
   useEffect(() => {
     if (!report) return;
     const fd = report.form_data && typeof report.form_data === 'object' ? report.form_data : {};
-    setForm({ ...EMPTY_FORM, ...fd, checklist: { ...EMPTY_FORM.checklist, ...(fd.checklist || {}) } });
+    setForm({
+      ...EMPTY_FORM,
+      ...fd,
+      technical_officer_date: fd.technical_officer_date || todayYmd(),
+      practical_check_date: fd.practical_check_date || todayYmd(),
+    });
     if (Array.isArray(report.damaged_items) && report.damaged_items.length) {
       setDamagedItems(report.damaged_items.map((d) => ({
         damaged_item: d.damaged_item || '',
@@ -94,10 +169,6 @@ export default function WorkshopAccidentReportPage() {
   }, [report]);
 
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
-  const setCheck = (key, value) => setForm((prev) => ({
-    ...prev,
-    checklist: { ...(prev.checklist || {}), [key]: value },
-  }));
 
   const buildPayload = () => ({
     form_data: form,
@@ -120,9 +191,14 @@ export default function WorkshopAccidentReportPage() {
       setMessage('Please sign in again.');
       return;
     }
+    if (form.practical_check_done !== 'yes') {
+      setMessage('Mark practical check as completed (Yes) before submit.');
+      setSection(4);
+      return;
+    }
     try {
       await submitReport({ id, submitted_by: userId, ...buildPayload() }).unwrap();
-      setMessage('Report submitted. HR can now create an investigation.');
+      setMessage('Report submitted. HR continues pre-flight checklist and drone investigation on the inquiry.');
       refetch();
     } catch (err) {
       setMessage(err?.data?.message || err?.message || 'Submit failed.');
@@ -130,11 +206,10 @@ export default function WorkshopAccidentReportPage() {
   };
 
   const sections = useMemo(() => [
-    { n: 1, title: 'Section 1 — Particulars' },
-    { n: 2, title: 'Section 2 — Checklist' },
-    { n: 3, title: 'Description & sketch' },
-    { n: 4, title: 'Damaged items & certifications' },
-    { n: 5, title: 'Value & acknowledgements' },
+    { n: 1, title: '1 · Verify pilot & aircraft' },
+    { n: 2, title: '2 · Inspection & parts' },
+    { n: 3, title: '3 · Loss, value & directions' },
+    { n: 4, title: '4 · Practical check' },
   ], []);
 
   if (isLoading) {
@@ -148,30 +223,65 @@ export default function WorkshopAccidentReportPage() {
     <div className="maintenance-container-maintenance war-page">
       <div className="maint-page-header">
         <div>
-          <h1>Drone Aircraft Accident Report</h1>
+          <h1>Drone Accident Report</h1>
           <p className="maint-page-subtitle">
-            Workshop report for incident #{report.incident_id}
+            Workshop collection for incident #{report.incident_id}
             {submitted ? ' · Submitted' : ' · Draft'}
+            {viewOnly ? ' · View only' : ''}
+            {' — '}
+            Pre-flight checklist and drone investigation are completed in HR.
           </p>
         </div>
         <div className="maint-page-actions">
-          <button type="button" className="maintenance-button-secondary-maintenance" onClick={() => navigate(-1)}>
-            Back
+          <button
+            type="button"
+            className="maintenance-button-secondary-maintenance"
+            onClick={() => {
+              const base = withCurrentWingSearch('/home/workshop', location.search, location.pathname);
+              const params = new URLSearchParams(base.search || '');
+              params.set('tab', 'incidents');
+              navigate({ pathname: base.pathname || '/home/workshop', search: `?${params.toString()}` });
+            }}
+          >
+            Back to Workshop
           </button>
-          {!submitted ? (
+          <button type="button" className="maintenance-button-secondary-maintenance" onClick={() => setShowPrint(true)}>
+            Print / PDF
+          </button>
+          {!readOnly ? (
             <>
-              <button type="button" className="maintenance-button-secondary-maintenance" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving…' : 'Save draft'}
+              <button type="button" className="maintenance-button-secondary-maintenance" onClick={handleSave} disabled={saving || submitting} aria-busy={saving}>
+                {saving ? (
+                  <>
+                    <FaSpinner className="workshop-btn-spinner" aria-hidden /> Saving…
+                  </>
+                ) : 'Save draft'}
               </button>
-              <button type="button" className="maintenance-button-primary-maintenance" onClick={handleSubmit} disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Submit'}
+              <button type="button" className="maintenance-button-primary-maintenance" onClick={handleSubmit} disabled={submitting || saving} aria-busy={submitting}>
+                {submitting ? (
+                  <>
+                    <FaSpinner className="workshop-btn-spinner" aria-hidden /> Submitting…
+                  </>
+                ) : 'Submit'}
               </button>
             </>
           ) : null}
         </div>
       </div>
 
-      {message ? <div className="maintenance-feedback-maintenance success">{message}</div> : null}
+      {viewOnly && !submitted ? (
+        <div className="maintenance-feedback-maintenance warning">
+          Read-only view. The assigned technician fills and submits this report from Workshop → Incidents.
+        </div>
+      ) : null}
+
+      {message ? (
+        <div className={`maintenance-feedback-maintenance ${message.includes('failed') || message.includes('Mark') ? 'warning' : 'success'}`}>
+          {message}
+        </div>
+      ) : null}
+
+      <IncidentSnapshot incident={report.incident} />
 
       <div className="war-tabs">
         {sections.map((s) => (
@@ -188,108 +298,55 @@ export default function WorkshopAccidentReportPage() {
 
       <div className="war-panel">
         {section === 1 && (
-          <div className="war-grid">
-            {[
-              ['pilot_full_name', "Pilot’s full name with initials"],
-              ['licence_number', 'Licence / Certificate number'],
-              ['aircraft_type', 'Aircraft type'],
-              ['aircraft_registration', 'Aircraft registration number'],
-              ['aircraft_serial', 'Aircraft serial number'],
-              ['accident_datetime', 'Date and time of the accident'],
-              ['accident_place', 'Place of the accident'],
-              ['persons_injured', 'Persons injured'],
-            ].map(([key, label]) => (
-              <label key={key} className="war-field">
-                <span>{label}</span>
-                <input
-                  disabled={submitted}
-                  value={form[key] || ''}
-                  onChange={(e) => setField(key, e.target.value)}
-                />
+          <div className="war-stack">
+            <p className="war-hint">
+              Confirm pilot and aircraft details against the pilot-submitted incident above.
+              Licence / kit fields can be completed by workshop if missing.
+            </p>
+            <div className="war-grid">
+              {[
+                ['pilot_full_name', "Pilot's name (with initials)"],
+                ['licence_number', 'Licence / Certificate number'],
+                ['aircraft_type', 'Drone category'],
+                ['aircraft_registration', 'Drone kit number'],
+                ['aircraft_serial', 'Drone number / serial'],
+                ['accident_datetime', 'Date and time of accident'],
+                ['accident_place', 'Estate / place of accident'],
+                ['persons_injured', 'Persons injured (details)'],
+              ].map(([key, label]) => (
+                <label key={key} className="war-field">
+                  <span>{label}</span>
+                  <input
+                    disabled={readOnly}
+                    value={form[key] || ''}
+                    onChange={(e) => setField(key, e.target.value)}
+                  />
+                </label>
+              ))}
+              <label className="war-field">
+                <span>Was any person injured as a result of the accident?</span>
+                <select disabled={readOnly} value={form.injury_occurred || ''} onChange={(e) => setField('injury_occurred', e.target.value)}>
+                  {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
+                </select>
               </label>
-            ))}
-            <label className="war-field">
-              <span>Whether any person was injured</span>
-              <select disabled={submitted} value={form.injury_occurred || ''} onChange={(e) => setField('injury_occurred', e.target.value)}>
-                {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
-              </select>
-            </label>
-            <label className="war-field">
-              <span>Whether any property was damaged</span>
-              <select disabled={submitted} value={form.property_damaged || ''} onChange={(e) => setField('property_damaged', e.target.value)}>
-                {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
-              </select>
-            </label>
+              <label className="war-field">
+                <span>Was any person&apos;s or government property damaged?</span>
+                <select disabled={readOnly} value={form.property_damaged || ''} onChange={(e) => setField('property_damaged', e.target.value)}>
+                  {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+            </div>
           </div>
         )}
 
         {section === 2 && (
-          <div className="war-checklist">
-            {CHECKLIST_Q.map((q) => (
-              <label key={q.key} className="war-check-row">
-                <span>{q.label}</span>
-                <select
-                  disabled={submitted}
-                  value={(form.checklist && form.checklist[q.key]) || ''}
-                  onChange={(e) => setCheck(q.key, e.target.value)}
-                >
-                  {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-        )}
-
-        {section === 3 && (
           <div className="war-stack">
-            <label className="war-field war-field--full">
-              <span>Detailed description by the pilot</span>
-              <textarea
-                disabled={submitted}
-                rows={6}
-                value={form.pilot_description || ''}
-                onChange={(e) => setField('pilot_description', e.target.value)}
-              />
-            </label>
-            <label className="war-field war-field--full">
-              <span>Sketch of the accident site (notes / description)</span>
-              <textarea
-                disabled={submitted}
-                rows={4}
-                value={form.sketch_notes || ''}
-                onChange={(e) => setField('sketch_notes', e.target.value)}
-                placeholder="Describe the site sketch or reference uploaded evidence"
-              />
-            </label>
-            <label className="war-field war-field--full">
-              <span>Investigation notes (workshop)</span>
-              <textarea
-                disabled={submitted}
-                rows={4}
-                value={form.investigation_notes_workshop || ''}
-                onChange={(e) => setField('investigation_notes_workshop', e.target.value)}
-              />
-            </label>
-            <label className="war-field">
-              <span>Pilot declaration date</span>
-              <input
-                type="date"
-                disabled={submitted}
-                value={form.pilot_declaration_date || ''}
-                onChange={(e) => setField('pilot_declaration_date', e.target.value)}
-              />
-            </label>
-          </div>
-        )}
-
-        {section === 4 && (
-          <div className="war-stack">
-            <h3>List of items damaged</h3>
+            <h3>Parts damaged</h3>
             {damagedItems.map((row, idx) => (
               <div key={`dmg-${idx}`} className="war-damage-row">
                 <input
-                  disabled={submitted}
-                  placeholder="Damaged item"
+                  disabled={readOnly}
+                  placeholder="Part / item"
                   value={row.damaged_item}
                   onChange={(e) => {
                     const next = [...damagedItems];
@@ -298,7 +355,7 @@ export default function WorkshopAccidentReportPage() {
                   }}
                 />
                 <input
-                  disabled={submitted}
+                  disabled={readOnly}
                   type="number"
                   placeholder="Qty"
                   value={row.quantity}
@@ -309,8 +366,8 @@ export default function WorkshopAccidentReportPage() {
                   }}
                 />
                 <input
-                  disabled={submitted}
-                  placeholder="Remarks / recommendation"
+                  disabled={readOnly}
+                  placeholder="Remarks"
                   value={row.remarks}
                   onChange={(e) => {
                     const next = [...damagedItems];
@@ -318,7 +375,7 @@ export default function WorkshopAccidentReportPage() {
                     setDamagedItems(next);
                   }}
                 />
-                {!submitted ? (
+                {!readOnly ? (
                   <button
                     type="button"
                     className="maintenance-button-secondary-maintenance"
@@ -329,55 +386,81 @@ export default function WorkshopAccidentReportPage() {
                 ) : null}
               </div>
             ))}
-            {!submitted ? (
+            {!readOnly ? (
               <button
                 type="button"
                 className="maintenance-button-secondary-maintenance"
                 onClick={() => setDamagedItems([...damagedItems, { damaged_item: '', quantity: 1, item_value: '', remarks: '', recommended_action: '' }])}
               >
-                Add damaged item
+                Add part / item
               </button>
             ) : null}
+
             <label className="war-field war-field--full">
-              <span>Investigating officer certification / reasons</span>
+              <span>Observations of the inspecting officer</span>
               <textarea
-                disabled={submitted}
+                disabled={readOnly}
                 rows={4}
                 value={form.investigating_officer_cert || ''}
                 onChange={(e) => setField('investigating_officer_cert', e.target.value)}
               />
             </label>
             <label className="war-field war-field--full">
-              <span>Cause of accident</span>
+              <span>According to the facts observed, this accident occurred due to</span>
               <textarea
-                disabled={submitted}
+                disabled={readOnly}
                 rows={3}
                 value={form.accident_cause || ''}
                 onChange={(e) => setField('accident_cause', e.target.value)}
               />
             </label>
             <label className="war-field war-field--full">
-              <span>Recommended action against the pilot</span>
+              <span>Recommended action / liability note for the pilot</span>
               <textarea
-                disabled={submitted}
+                disabled={readOnly}
                 rows={3}
                 value={form.recommended_action_against_pilot || ''}
                 onChange={(e) => setField('recommended_action_against_pilot', e.target.value)}
               />
             </label>
+            <label className="war-field">
+              <span>Estate / ASC work affected</span>
+              <input
+                disabled={readOnly}
+                value={form.estate_work_affected || ''}
+                onChange={(e) => setField('estate_work_affected', e.target.value)}
+              />
+            </label>
+            <label className="war-field">
+              <span>Pilot determined liable (name)</span>
+              <input
+                disabled={readOnly}
+                value={form.pilot_liable_name || ''}
+                onChange={(e) => setField('pilot_liable_name', e.target.value)}
+              />
+            </label>
+            <label className="war-field">
+              <span>Inspecting officer date</span>
+              <input
+                type="date"
+                disabled={readOnly}
+                value={form.investigating_officer_date || ''}
+                onChange={(e) => setField('investigating_officer_date', e.target.value)}
+              />
+            </label>
           </div>
         )}
 
-        {section === 5 && (
+        {section === 3 && (
           <div className="war-stack">
-            <h3>Damaged items (value)</h3>
+            <h3>Loss report — prices</h3>
             {damagedItems.map((row, idx) => (
               <div key={`val-${idx}`} className="war-damage-row">
                 <span>{row.damaged_item || `Item ${idx + 1}`}</span>
                 <input
-                  disabled={submitted}
+                  disabled={readOnly}
                   type="number"
-                  placeholder="Value"
+                  placeholder="Price per part"
                   value={row.item_value}
                   onChange={(e) => {
                     const next = [...damagedItems];
@@ -386,8 +469,8 @@ export default function WorkshopAccidentReportPage() {
                   }}
                 />
                 <input
-                  disabled={submitted}
-                  placeholder="Recommended action"
+                  disabled={readOnly}
+                  placeholder="Cannot reuse / action"
                   value={row.recommended_action}
                   onChange={(e) => {
                     const next = [...damagedItems];
@@ -397,28 +480,73 @@ export default function WorkshopAccidentReportPage() {
                 />
               </div>
             ))}
+            <label className="war-field">
+              <span>Estimate date (Technical Officer)</span>
+              <input
+                type="date"
+                disabled={readOnly}
+                value={form.technical_officer_date || todayYmd()}
+                onChange={(e) => setField('technical_officer_date', e.target.value)}
+              />
+            </label>
+          </div>
+        )}
+
+        {section === 4 && (
+          <div className="war-stack">
+            <p className="war-hint">
+              After the practical inspection is finished, mark it complete. Pre-flight checklist
+              and full drone investigation continue on the HR inquiry.
+            </p>
             <div className="war-grid">
-              {[
-                ['damaged_items_cert_date', 'Damaged items certification date'],
-                ['pilot_ack_date', 'Pilot acknowledgement date'],
-                ['flight_ops_date', 'Flight Operations Officer date'],
-                ['technical_officer_date', 'Technical Officer date'],
-                ['investigating_officer_date', 'Investigating Officer date'],
-              ].map(([key, label]) => (
-                <label key={key} className="war-field">
-                  <span>{label}</span>
-                  <input
-                    type="date"
-                    disabled={submitted}
-                    value={form[key] || ''}
-                    onChange={(e) => setField(key, e.target.value)}
-                  />
-                </label>
-              ))}
+              <label className="war-field">
+                <span>Practical check completed?</span>
+                <select
+                  disabled={readOnly}
+                  value={form.practical_check_done || ''}
+                  onChange={(e) => setField('practical_check_done', e.target.value)}
+                >
+                  {YES_NO.map((o) => <option key={o.value || 'x'} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+              <label className="war-field">
+                <span>Practical check date</span>
+                <input
+                  type="date"
+                  disabled={readOnly}
+                  value={form.practical_check_date || todayYmd()}
+                  onChange={(e) => setField('practical_check_date', e.target.value)}
+                />
+              </label>
             </div>
+            <label className="war-field war-field--full">
+              <span>Practical check notes</span>
+              <textarea
+                disabled={readOnly}
+                rows={4}
+                value={form.practical_check_notes || ''}
+                onChange={(e) => setField('practical_check_notes', e.target.value)}
+                placeholder="What was checked on the bench / airframe / systems"
+              />
+            </label>
           </div>
         )}
       </div>
+
+      {showPrint ? (
+        <WorkshopAccidentReportPrint
+          form={form}
+          damagedItems={damagedItems}
+          incident={report.incident}
+          meta={{
+            incidentId: report.incident_id,
+            reportId: report.id,
+            draft: !submitted,
+            status: report.status,
+          }}
+          onClose={() => setShowPrint(false)}
+        />
+      ) : null}
     </div>
   );
 }
