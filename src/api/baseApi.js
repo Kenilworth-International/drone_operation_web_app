@@ -70,7 +70,7 @@ export const baseApi = createApi({
     // Stock and Assets Management
     'Suppliers', 'MainCategories', 'SubCategories', 'InventoryItems',
     // Finance
-    'Brokers', 'PilotRevenue', 'DefaultValues', 'PlantationInvoices', 'PlantationInvoicePayments', 'FinanceDashboard',
+    'Brokers', 'PilotRevenue', 'DefaultValues', 'PlantationInvoices', 'PlantationInvoicePayments', 'PlantationInvoiceEmails', 'FinanceDashboard',
     // Dropdowns
     'Sectors', 'Crops', 'MissionTypes', 'TimeSlots', 'ChemicalTypes', 'Stages',
     // Notifications

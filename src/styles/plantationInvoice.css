@@ -51,8 +51,14 @@
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
 }
 
+.plantation-invoice-modal--wide {
+  width: min(90vw, 1480px);
+  max-width: min(90vw, 1480px);
+}
+
 .plantation-invoice-modal--pre {
-  max-width: min(1280px, 97vw);
+  max-width: min(90vw, 1480px);
+  width: min(90vw, 1480px);
 }
 
 .plantation-invoice-modal-header {

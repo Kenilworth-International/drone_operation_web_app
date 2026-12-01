@@ -1128,6 +1128,201 @@
   height: auto !important;
 }
 
+/* Invoice create: wide two-pane layout */
+.inv-create-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 14px 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.inv-create-layout__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-create-layout__side {
+  min-width: 0;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-create-side-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.inv-create-totals.plantation-invoice-totals {
+  margin: 0;
+  max-width: none;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--inv-line, #e2e8f0);
+  border-radius: 10px;
+  background: #f8fafc;
+  box-sizing: border-box;
+}
+
+.inv-create-totals--main {
+  margin-top: 4px;
+  margin-left: auto;
+  max-width: 360px;
+}
+
+.inv-create-totals__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inv-create-table-wrap {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.inv-create-table-wrap .plantation-invoice-preview-table {
+  margin-top: 0;
+}
+
+.plantation-invoice-modal--wide .plantation-invoice-modal-body {
+  padding: 12px 16px;
+}
+
+.plantation-invoice-modal--wide .plantation-invoice-form-grid {
+  margin-bottom: 0;
+}
+
+.plantation-invoice-modal--wide .plantation-invoice-options-band {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+  .inv-create-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .inv-create-layout__side {
+    position: static;
+  }
+}
+
+/* Invoice create: email recipient picker (must live inside modal-body) */
+.inv-email-recipients {
+  margin-top: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--inv-line, #e2e8f0);
+  border-radius: 10px;
+  background: #f8fafc;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.inv-email-recipients__master {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.inv-email-recipients__master input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.inv-email-recipients__lists {
+  margin-top: 10px;
+  max-height: min(420px, 48vh);
+  overflow: auto;
+  padding-right: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.inv-create-layout__side .inv-email-recipients__lists {
+  grid-template-columns: 1fr;
+  max-height: min(360px, 42vh);
+}
+
+.inv-email-recipients__group {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e8eef3;
+}
+
+.inv-email-recipients__group strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f4c75;
+  margin: 0 0 4px;
+}
+
+.inv-email-recipients__empty {
+  margin: 0;
+  font-size: 12px;
+  color: #8896a6;
+  line-height: 1.35;
+}
+
+.inv-email-recipients__ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inv-email-recipients__ul li {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.inv-email-recipients__ul label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: #334155;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.inv-email-recipients__ul input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.inv-email-recipients__hint {
+  margin: 0;
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #607787;
+  line-height: 1.4;
+}
+
 /* Settle popup: plantation payment / credit refund */
 .inv-settle.plantation-invoice-modal {
   max-width: 920px;
@@ -1497,4 +1692,103 @@
 /* Hide legacy tab strip if still present in older markup */
 .work-summary-page > .work-summary-tabs {
   display: none;
+}
+
+/* —— Invoice email history (Emails tab) —— */
+.plantation-invoice-email-history-hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--inv-muted, #64748b);
+}
+
+.plantation-invoice-email-history-search-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.plantation-invoice-email-history-count {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--inv-muted, #64748b);
+}
+
+.inv-email-invoice-cell,
+.inv-email-recipient-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inv-email-invoice-cell small,
+.inv-email-recipient-cell small {
+  font-size: 11px;
+  color: var(--inv-muted, #64748b);
+}
+
+.inv-email-scope {
+  text-transform: capitalize;
+}
+
+.inv-email-attach-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: #334155;
+}
+
+.inv-email-attach-list li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.inv-email-status {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  line-height: 1.4;
+}
+
+.inv-email-status--sent {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.inv-email-status--failed {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.inv-email-status--skipped {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.inv-email-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #b91c1c;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-email-row--failed td {
+  background: #fff7f7;
+}
+
+.plantation-invoice-email-history .plantation-invoice-btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }

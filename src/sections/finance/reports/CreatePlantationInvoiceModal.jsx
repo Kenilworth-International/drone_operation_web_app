@@ -745,7 +745,7 @@ export default function CreatePlantationInvoiceModal({
               toast.warn(emailResult.warning || 'Email skipped');
             } else if (emailResult?.failed > 0) {
               toast.warn(
-                `Emailed ${emailResult.sent || 0}; ${emailResult.failed} failed`
+                `Emailed ${emailResult.sent || 0}; ${emailResult.failed} failed — retry from Emails tab`
               );
             } else {
               toast.success(`Emailed ${emailResult?.sent || 0} recipient(s)`);
@@ -754,7 +754,7 @@ export default function CreatePlantationInvoiceModal({
             toast.warn(
               mailErr?.data?.message ||
                 mailErr?.message ||
-                'Invoice saved but email send failed'
+                'Invoice saved but email send failed — retry from Emails tab'
             );
           }
         }
@@ -803,7 +803,9 @@ export default function CreatePlantationInvoiceModal({
       }}
     >
       <div
-        className={`plantation-invoice-modal${isPre ? ' plantation-invoice-modal--pre' : ''}`}
+        className={`plantation-invoice-modal plantation-invoice-modal--wide${
+          isPre ? ' plantation-invoice-modal--pre' : ''
+        }`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -975,6 +977,8 @@ export default function CreatePlantationInvoiceModal({
                 </div>
               ) : null}
 
+              <div className="inv-create-layout">
+              <div className="inv-create-layout__main">
               <div className="plantation-invoice-form-grid">
                 <div>
                   <label htmlFor="inv-org">Organization</label>
@@ -1188,216 +1192,230 @@ export default function CreatePlantationInvoiceModal({
                     : 'No invoice lines. Ensure plantation has spray/spread rates in Corporate Customers and billing Ha > 0 for selected estates.'}
                 </p>
               ) : (
-                <table className="plantation-invoice-preview-table">
-                  <thead>
-                    <tr>
-                      {isFinal ? <th>Date</th> : null}
-                      <th>Activity</th>
-                      <th>Description</th>
-                      {isPre ? <th className="num">Plans</th> : null}
-                      <th className="num">Ha</th>
-                      <th className="num">Rate</th>
-                      <th className="num">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {displayDraft.line_items.map((row, idx) => {
-                      const isFuel = row.line_type === 'fuel_surcharge';
-                      return (
-                        <tr
-                          key={`${row.estate_id ?? 'e'}-${row.mission_type}-${row.line_type || 'line'}-${idx}`}
-                          className={isFuel ? 'plantation-invoice-fuel-row' : ''}
-                        >
-                          {isFinal ? (
+                <div className="inv-create-table-wrap">
+                  <table className="plantation-invoice-preview-table">
+                    <thead>
+                      <tr>
+                        {isFinal ? <th>Date</th> : null}
+                        <th>Activity</th>
+                        <th>Description</th>
+                        {isPre ? <th className="num">Plans</th> : null}
+                        <th className="num">Ha</th>
+                        <th className="num">Rate</th>
+                        <th className="num">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayDraft.line_items.map((row, idx) => {
+                        const isFuel = row.line_type === 'fuel_surcharge';
+                        return (
+                          <tr
+                            key={`${row.estate_id ?? 'e'}-${row.mission_type}-${row.line_type || 'line'}-${idx}`}
+                            className={isFuel ? 'plantation-invoice-fuel-row' : ''}
+                          >
+                            {isFinal ? (
+                              <td>
+                                {row.date
+                                  ? String(row.date)
+                                      .slice(0, 10)
+                                      .replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
+                                  : invoiceDate
+                                    ? String(invoiceDate).replace(
+                                        /^(\d{4})-(\d{2})-(\d{2})$/,
+                                        '$2/$3/$1'
+                                      )
+                                    : '—'}
+                              </td>
+                            ) : null}
+                            <td>{row.activity}</td>
                             <td>
-                              {row.date
-                                ? String(row.date).slice(0, 10).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
-                                : invoiceDate
-                                  ? String(invoiceDate).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
-                                  : '—'}
+                              <small style={{ color: '#64748b' }}>{row.description}</small>
                             </td>
-                          ) : null}
-                          <td>{row.activity}</td>
-                          <td>
-                            <small style={{ color: '#64748b' }}>{row.description}</small>
-                          </td>
-                          {isPre ? (
-                            <td className="num">
-                              {isFuel || !isBillableServiceLine(row)
-                                ? '—'
-                                : row.plan_count != null
-                                  ? Number(row.plan_count)
-                                  : '—'}
-                            </td>
-                          ) : null}
-                          <td className="num">{formatMoney(row.qty)}</td>
-                          <td className="num">{formatMoney(row.rate)}</td>
-                          <td className="num">{formatMoney(row.amount)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr className="plantation-invoice-preview-totals-row">
-                      {isFinal ? <td /> : null}
-                      <td>Total</td>
-                      <td />
-                      {isPre ? (
-                        <td className="num">{sumInvoiceLinePlans(displayDraft.line_items)}</td>
-                      ) : null}
-                      <td className="num">{formatMoney(sumInvoiceLineHa(displayDraft.line_items))}</td>
-                      <td />
-                      <td className="num">{formatMoney(displayDraft.subtotal)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                            {isPre ? (
+                              <td className="num">
+                                {isFuel || !isBillableServiceLine(row)
+                                  ? '—'
+                                  : row.plan_count != null
+                                    ? Number(row.plan_count)
+                                    : '—'}
+                              </td>
+                            ) : null}
+                            <td className="num">{formatMoney(row.qty)}</td>
+                            <td className="num">{formatMoney(row.rate)}</td>
+                            <td className="num">{formatMoney(row.amount)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="plantation-invoice-preview-totals-row">
+                        {isFinal ? <td /> : null}
+                        <td>Total</td>
+                        <td />
+                        {isPre ? (
+                          <td className="num">{sumInvoiceLinePlans(displayDraft.line_items)}</td>
+                        ) : null}
+                        <td className="num">{formatMoney(sumInvoiceLineHa(displayDraft.line_items))}</td>
+                        <td />
+                        <td className="num">{formatMoney(displayDraft.subtotal)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               )}
 
               {preview ? (
-                <div className="plantation-invoice-totals">
-                  <div>
-                    <span>Subtotal</span>
-                    <span>{formatMoney(displayDraft.subtotal)}</span>
-                  </div>
-                  <div>
-                    <span>Tax</span>
-                    <span>{formatMoney(preview.tax_total)}</span>
-                  </div>
-                  <div>
-                    <span>Total</span>
-                    <span>LKR {formatMoney(preview.total)}</span>
-                  </div>
-                  {coverage > 0 ? (
-                    <>
-                      {prepaid > 0 ? (
-                        <div>
-                          <span>Prepaid (from pre-invoice)</span>
-                          <span>− {formatMoney(prepaid)}</span>
-                        </div>
-                      ) : null}
-                      {priorCredit > 0 ? (
-                        <div>
-                          <span>
-                            {isPre
-                              ? `${m2MonthLabel} credit note`
-                              : `${m2MonthLabel} credit on pre`}
-                          </span>
-                          <span>− {formatMoney(priorCredit)}</span>
-                        </div>
-                      ) : null}
-                      <div className="balance">
-                        <span>
-                          {isCreditNote
-                            ? 'Credit amount (balance)'
-                            : 'Settlement balance due'}
-                        </span>
-                        <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="balance">
-                      <span>Balance due (full — no pre-invoice)</span>
+                <div className="plantation-invoice-totals inv-create-totals inv-create-totals--main">
+                  <div className="inv-create-side-title">Summary</div>
+                  <div className="inv-create-totals__rows">
+                    <div>
+                      <span>Subtotal</span>
+                      <span>{formatMoney(displayDraft.subtotal)}</span>
+                    </div>
+                    <div>
+                      <span>Tax</span>
+                      <span>{formatMoney(preview.tax_total)}</span>
+                    </div>
+                    <div>
+                      <span>Total</span>
                       <span>LKR {formatMoney(preview.total)}</span>
                     </div>
-                  )}
+                    {coverage > 0 ? (
+                      <>
+                        {prepaid > 0 ? (
+                          <div>
+                            <span>Prepaid (from pre-invoice)</span>
+                            <span>− {formatMoney(prepaid)}</span>
+                          </div>
+                        ) : null}
+                        {priorCredit > 0 ? (
+                          <div>
+                            <span>
+                              {isPre
+                                ? `${m2MonthLabel} credit note`
+                                : `${m2MonthLabel} credit on pre`}
+                            </span>
+                            <span>− {formatMoney(priorCredit)}</span>
+                          </div>
+                        ) : null}
+                        <div className="balance">
+                          <span>
+                            {isCreditNote
+                              ? 'Credit amount (balance)'
+                              : 'Settlement balance due'}
+                          </span>
+                          <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="balance">
+                        <span>Balance due (full — no pre-invoice)</span>
+                        <span>LKR {formatMoney(preview.total)}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : null}
+              </div>
+
+              <aside className="inv-create-layout__side">
+              {!createBlocked && !loadError ? (
+                <div className="inv-email-recipients">
+                  <label className="inv-email-recipients__master">
+                    <input
+                      type="checkbox"
+                      checked={sendEmail}
+                      onChange={(e) => setSendEmail(e.target.checked)}
+                    />
+                    <span>
+                      Email bill contacts after create
+                      {isFinal || isCreditNote
+                        ? ' (final/CN attaches work summaries)'
+                        : ''}
+                    </span>
+                  </label>
+                  {sendEmail ? (
+                    <div className="inv-email-recipients__lists">
+                      <div className="inv-email-recipients__group">
+                        <strong>Plantation</strong>
+                        {(emailRecipients?.plantationContacts || []).length === 0 ? (
+                          <p className="inv-email-recipients__empty">
+                            No bill-enabled plantation contacts
+                          </p>
+                        ) : (
+                          <ul className="inv-email-recipients__ul">
+                            {(emailRecipients.plantationContacts || []).map((c) => (
+                              <li key={`p-${c.id}`}>
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedPlantationContactIds.includes(c.id)}
+                                    onChange={(e) => {
+                                      setSelectedPlantationContactIds((prev) =>
+                                        e.target.checked
+                                          ? [...prev, c.id]
+                                          : prev.filter((id) => id !== c.id)
+                                      );
+                                    }}
+                                  />
+                                  <span>
+                                    {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
+                                  </span>
+                                </label>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      {(emailRecipients?.estates || []).map((est) => (
+                        <div key={est.estateId} className="inv-email-recipients__group">
+                          <strong>{est.estateName}</strong>
+                          {(est.contacts || []).length === 0 ? (
+                            <p className="inv-email-recipients__empty">
+                              No bill-enabled estate contacts
+                            </p>
+                          ) : (
+                            <ul className="inv-email-recipients__ul">
+                              {(est.contacts || []).map((c) => (
+                                <li key={`e-${est.estateId}-${c.id}`}>
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={(selectedEstateContactIds[est.estateId] || []).includes(
+                                        c.id
+                                      )}
+                                      onChange={(e) => {
+                                        setSelectedEstateContactIds((prev) => {
+                                          const cur = prev[est.estateId] || [];
+                                          const next = e.target.checked
+                                            ? [...cur, c.id]
+                                            : cur.filter((id) => id !== c.id);
+                                          return { ...prev, [est.estateId]: next };
+                                        });
+                                      }}
+                                    />
+                                    <span>
+                                      {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
+                                    </span>
+                                  </label>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                      <p className="inv-email-recipients__hint">
+                        Ticks apply to this send only — they do not change master bill contacts.
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              </aside>
+              </div>
             </>
           )}
         </div>
-
-        {!createBlocked && !loadError ? (
-          <div className="inv-email-recipients" style={{ marginTop: 16 }}>
-            <label className="inv-email-recipients__master" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input
-                type="checkbox"
-                checked={sendEmail}
-                onChange={(e) => setSendEmail(e.target.checked)}
-              />
-              <span>
-                Email bill contacts after create
-                {isFinal || isCreditNote
-                  ? ' (final/CN attaches work summaries to plantation email)'
-                  : ''}
-              </span>
-            </label>
-            {sendEmail ? (
-              <div className="inv-email-recipients__lists" style={{ marginTop: 10 }}>
-                <div>
-                  <strong style={{ fontSize: 13 }}>Plantation</strong>
-                  {(emailRecipients?.plantationContacts || []).length === 0 ? (
-                    <p style={{ margin: '4px 0', fontSize: 12, color: '#889' }}>
-                      No bill-enabled plantation contacts
-                    </p>
-                  ) : (
-                    <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
-                      {(emailRecipients.plantationContacts || []).map((c) => (
-                        <li key={`p-${c.id}`} style={{ fontSize: 13, marginBottom: 4 }}>
-                          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <input
-                              type="checkbox"
-                              checked={selectedPlantationContactIds.includes(c.id)}
-                              onChange={(e) => {
-                                setSelectedPlantationContactIds((prev) =>
-                                  e.target.checked
-                                    ? [...prev, c.id]
-                                    : prev.filter((id) => id !== c.id)
-                                );
-                              }}
-                            />
-                            <span>
-                              {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                {(emailRecipients?.estates || []).map((est) => (
-                  <div key={est.estateId} style={{ marginTop: 10 }}>
-                    <strong style={{ fontSize: 13 }}>{est.estateName}</strong>
-                    {(est.contacts || []).length === 0 ? (
-                      <p style={{ margin: '4px 0', fontSize: 12, color: '#889' }}>
-                        No bill-enabled estate contacts
-                      </p>
-                    ) : (
-                      <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
-                        {(est.contacts || []).map((c) => (
-                          <li key={`e-${est.estateId}-${c.id}`} style={{ fontSize: 13, marginBottom: 4 }}>
-                            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type="checkbox"
-                                checked={(selectedEstateContactIds[est.estateId] || []).includes(
-                                  c.id
-                                )}
-                                onChange={(e) => {
-                                  setSelectedEstateContactIds((prev) => {
-                                    const cur = prev[est.estateId] || [];
-                                    const next = e.target.checked
-                                      ? [...cur, c.id]
-                                      : cur.filter((id) => id !== c.id);
-                                    return { ...prev, [est.estateId]: next };
-                                  });
-                                }}
-                              />
-                              <span>
-                                {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-                <p style={{ margin: '8px 0 0', fontSize: 11, color: '#607787' }}>
-                  Ticks apply to this send only — they do not change master bill contacts.
-                </p>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         <footer className="plantation-invoice-modal-footer">
           <button
@@ -1424,15 +1442,23 @@ export default function CreatePlantationInvoiceModal({
           >
             {saving || sendingEmail
               ? sendingEmail
-                ? 'Emailing…'
-                : 'Saving…'
-              : isPre
-                ? 'Send pre-invoice'
-                : isCreditNote
-                  ? 'Send credit note'
-                  : hasPreCoverage
-                    ? 'Create settlement (balance)'
-                    : 'Create settlement (full)'}
+                ? 'Creating & emailing…'
+                : 'Creating…'
+              : sendEmail
+                ? isPre
+                  ? 'Create & email pre-invoice'
+                  : isCreditNote
+                    ? 'Create & email credit note'
+                    : hasPreCoverage
+                      ? 'Create & email settlement'
+                      : 'Create & email settlement'
+                : isPre
+                  ? 'Create pre-invoice'
+                  : isCreditNote
+                    ? 'Create credit note'
+                    : hasPreCoverage
+                      ? 'Create settlement (balance)'
+                      : 'Create settlement (full)'}
           </button>
         </footer>
       </div>

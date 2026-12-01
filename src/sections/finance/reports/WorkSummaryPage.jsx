@@ -4,6 +4,7 @@ import EstateSprayedAreaReport from './EstateSprayedAreaReport';
 import PreInvoiceCreate from './PreInvoiceCreate';
 import PlantationInvoiceHistory from './PlantationInvoiceHistory';
 import WorkSummaryPdfHistory from './WorkSummaryPdfHistory';
+import PlantationInvoiceEmailHistory from './PlantationInvoiceEmailHistory';
 import PlantationInvoicePrint from './PlantationInvoicePrint';
 import WorkSummaryPdfDetailModal from './WorkSummaryPdfDetailModal';
 import '../../../styles/workSummary.css';
@@ -33,6 +34,12 @@ const TABS = [
     step: null,
     label: 'Work Summary History',
     hint: 'Saved PDFs',
+  },
+  {
+    id: 'emails',
+    step: null,
+    label: 'Emails',
+    hint: 'Send history',
   },
 ];
 
@@ -91,6 +98,8 @@ export default function WorkSummaryPage() {
           <PlantationInvoiceHistory onInvoicePreview={setPreviewInvoice} />
         ) : activeTab === 'work-summary-history' ? (
           <WorkSummaryPdfHistory onPdfPreview={setPreviewPdfDoc} />
+        ) : activeTab === 'emails' ? (
+          <PlantationInvoiceEmailHistory />
         ) : null}
       </div>
 

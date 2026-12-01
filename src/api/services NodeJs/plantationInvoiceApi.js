@@ -276,6 +276,46 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
         if (result.error) return result;
         return { data: result.data?.data || null };
       },
+      invalidatesTags: ['PlantationInvoiceEmails'],
+    }),
+    listPlantationInvoiceEmailHistory: builder.query({
+      queryFn: async ({ plantationId, status, q, invoiceId, limit = 200, offset = 0 } = {}) => {
+        const params = new URLSearchParams();
+        if (plantationId) params.set('plantationId', String(plantationId));
+        if (status) params.set('status', String(status));
+        if (q) params.set('q', String(q));
+        if (invoiceId) params.set('invoiceId', String(invoiceId));
+        if (limit != null) params.set('limit', String(limit));
+        if (offset != null) params.set('offset', String(offset));
+        const qs = params.toString();
+        const result = await nodeBackendBaseQuery(
+          {
+            url: `/api/plantation-invoices/email-history${qs ? `?${qs}` : ''}`,
+            method: 'GET',
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || { total: 0, rows: [] } };
+      },
+      providesTags: ['PlantationInvoiceEmails'],
+    }),
+    retryPlantationInvoiceEmail: builder.mutation({
+      queryFn: async ({ logId }) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/plantation-invoices/email-history/retry',
+            method: 'POST',
+            body: { logId },
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoiceEmails'],
     }),
   }),
 });
@@ -299,4 +339,6 @@ export const {
   useVoidPlantationInvoicePaymentMutation,
   useGetPlantationInvoiceEmailRecipientsMutation,
   useSendPlantationInvoiceEmailMutation,
+  useListPlantationInvoiceEmailHistoryQuery,
+  useRetryPlantationInvoiceEmailMutation,
 } = plantationInvoiceApi;
