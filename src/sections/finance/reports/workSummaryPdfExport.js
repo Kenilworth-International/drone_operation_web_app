@@ -233,7 +233,7 @@ export function buildWorkSummaryPdfDocument({
   }
   doc.setFontSize(9);
   doc.text(
-    'This is a system-generated report. No signature required from KWIL. Contact : 071 617 1177',
+    'This is a system-generated report. No signature required from KWIL. Contact : +94702454545',
     pageWidth / 2,
     footerStartY,
     { align: 'center' }

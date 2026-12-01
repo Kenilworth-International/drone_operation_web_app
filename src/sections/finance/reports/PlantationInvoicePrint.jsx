@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import '../../../styles/plantationInvoice.css';
+import { COMPANY } from '../../../config/companyConstants';
 import { downloadPlantationInvoicePdf } from './plantationInvoicePdfExport';
 import {
   isBillableServiceLine,
@@ -65,6 +66,8 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   const tinNo = String(invoice.tin_no || '').trim();
   // Plans column only for pre-invoices (not final / credit note).
   const showPlansCol = String(invoice.invoice_type || '') === 'pre';
+  const contactPhone =
+    COMPANY.emergencyContact || COMPANY.phone || invoice.telephone || '';
 
   return (
     <div
@@ -114,8 +117,8 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                 {line}
               </span>
             ))}
-            {invoice.telephone ? (
-              <span className="address-line">{invoice.telephone}</span>
+            {contactPhone ? (
+              <span className="address-line">{contactPhone}</span>
             ) : null}
             {invoice.email ? <span className="address-line">{invoice.email}</span> : null}
             {govtUid ? <span className="address-line">Govt. UID: {govtUid}</span> : null}
@@ -326,7 +329,12 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
         </div>
 
         <footer className="plantation-invoice-doc-footer">
-          Thank you for doing business with us.
+          <span>Thank you for doing business with us.</span>
+          {contactPhone ? (
+            <span className="plantation-invoice-doc-footer-stamp">
+              Emergency contact: {contactPhone}
+            </span>
+          ) : null}
         </footer>
         </article>
       </div>

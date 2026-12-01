@@ -1,0 +1,585 @@
+/* Mail Settings — align with ICT App Version / Auth Controls chrome */
+
+.mail-settings-page.avm-container {
+  gap: 12px;
+  width: 100%;
+  max-width: none !important;
+  margin: 0;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mail-settings-page > .mail-settings-tabs,
+.mail-settings-page > .mail-settings-toolbar {
+  flex: 0 0 auto;
+}
+
+.mail-settings-page > .mail-settings-split,
+.mail-settings-page > .avm-table-wrap,
+.mail-settings-page > .avm-empty,
+.mail-settings-page > .avm-loading {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.mail-settings-page > .avm-table-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mail-settings-page > .avm-table-wrap .avm-table-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mail-settings-title-icon {
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+
+.mail-settings-header-spacer {
+  display: inline-block;
+  min-width: 120px;
+}
+
+.mail-settings-tabs.auth-controls-tabs {
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.mail-settings-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+}
+
+.mail-settings-toolbar .ict-dev-section-title {
+  margin: 0 0 4px;
+}
+
+.mail-settings-toolbar-hint,
+.mail-settings-muted,
+.mail-settings-modal-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.mail-settings-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mail-settings-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+  gap: 12px;
+  align-items: stretch;
+  min-height: 0;
+  height: 100%;
+}
+
+.mail-settings-list-panel,
+.mail-settings-editor {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mail-settings-list-panel .ict-dev-section-title,
+.mail-settings-editor > .ict-dev-section-title,
+.mail-settings-editor > .mail-settings-muted {
+  flex: 0 0 auto;
+}
+
+.mail-settings-list-panel .avm-table-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mail-settings-editor {
+  padding: 16px;
+  gap: 12px;
+}
+
+.mail-settings-editor-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 2px;
+}
+
+.mail-settings-editor .avm-form-grid {
+  margin-top: 4px;
+}
+
+.mail-settings-editor .avm-modal-actions {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.mail-settings-editor textarea {
+  min-height: 180px;
+  resize: vertical;
+}
+
+.avm-field-full {
+  grid-column: 1 / -1;
+}
+
+.mail-settings-check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #334155;
+  font-weight: 500;
+}
+
+.mail-settings-preview {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 75, 113, 0.14);
+  background: #f8fafc;
+}
+
+.mail-settings-preview p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.mail-settings-list-panel .avm-table tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mail-settings-list-panel .avm-table tbody tr:hover {
+  background: rgba(0, 75, 113, 0.05);
+}
+
+.mail-settings-row-active {
+  position: relative;
+  background: rgba(0, 75, 113, 0.12) !important;
+  box-shadow: inset 3px 0 0 #004b71;
+}
+
+.mail-settings-row-active td {
+  font-weight: 600;
+}
+
+.mail-settings-row-active .avm-btn-edit {
+  background: #004b71;
+  color: #fff;
+  border-color: #004b71;
+}
+
+.mail-settings-editing-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #004b71;
+  background: rgba(0, 75, 113, 0.12);
+  border: 1px solid rgba(0, 75, 113, 0.22);
+  vertical-align: middle;
+}
+
+.mail-settings-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mail-settings-editor-heading .ict-dev-section-title {
+  margin: 0;
+}
+
+.mail-settings-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 4000 !important;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.mail-settings-modal {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 32px));
+  margin: auto;
+  max-height: min(92vh, 920px);
+  display: flex !important;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+.mail-settings-modal .avm-modal-header {
+  flex: 0 0 auto;
+}
+
+.mail-settings-modal-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  gap: 0;
+}
+
+.mail-settings-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mail-settings-modal-actions {
+  flex: 0 0 auto;
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid rgba(0, 75, 113, 0.14);
+  background: rgba(248, 250, 252, 0.96);
+}
+
+.mail-settings-btn-test {
+  background: #0b618f !important;
+  color: #fff !important;
+  border: 1px solid #0b618f !important;
+  min-width: 132px;
+}
+
+.mail-settings-btn-test:hover:not(:disabled) {
+  background: #084d72 !important;
+}
+
+.mail-settings-btn-test:disabled {
+  opacity: 0.65;
+}
+
+.mail-settings-test-result {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 75, 113, 0.16);
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.mail-settings-test-result strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.mail-settings-test-result p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.mail-settings-test-result p + p {
+  margin-top: 6px;
+}
+
+.mail-settings-test-code {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  opacity: 0.85;
+}
+
+.mail-settings-test-hint {
+  opacity: 0.95;
+}
+
+.mail-settings-password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mail-settings-password-field input {
+  width: 100%;
+  padding-right: 42px !important;
+}
+
+.mail-settings-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mail-settings-password-toggle:hover {
+  color: #0b618f;
+  background: rgba(11, 97, 143, 0.08);
+}
+
+body.wing-theme-ict .mail-settings-password-toggle,
+.mail-settings-modal-overlay .mail-settings-password-toggle {
+  color: rgba(226, 238, 255, 0.78) !important;
+}
+
+body.wing-theme-ict .mail-settings-password-toggle:hover,
+.mail-settings-modal-overlay .mail-settings-password-toggle:hover {
+  color: #fff !important;
+  background: rgba(116, 171, 255, 0.16) !important;
+}
+
+.mail-settings-test-result.is-ok {
+  border-color: rgba(21, 128, 61, 0.35);
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.mail-settings-test-result.is-fail {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.mail-settings-test-result.is-pending {
+  border-color: rgba(11, 97, 143, 0.3);
+  background: #eff6ff;
+  color: #0b618f;
+}
+
+.mail-settings-page .avm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.mail-settings-page .avm-actions {
+  flex-wrap: wrap;
+}
+
+/* ICT wing glass readability */
+.home-layout-root--ict-wing .mail-settings-page .ict-dev-page-title,
+.home-layout-root--ict-wing .mail-settings-page .ict-dev-page-subtitle,
+.home-layout-root--ict-wing .mail-settings-page .ict-dev-section-title {
+  color: #f8fbff !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-toolbar-hint,
+.home-layout-root--ict-wing .mail-settings-muted,
+.home-layout-root--ict-wing .mail-settings-modal-hint {
+  color: rgba(226, 238, 255, 0.82) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-tabs.auth-controls-tabs {
+  background:
+    linear-gradient(145deg, rgba(7, 18, 34, 0.66), rgba(10, 24, 45, 0.5)) !important;
+  border: 1px solid rgba(188, 220, 255, 0.24) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-tabs .auth-controls-tab {
+  color: rgba(225, 238, 255, 0.92) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-tabs .auth-controls-tab.active {
+  background: #004b71 !important;
+  color: #fff !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-preview {
+  background: rgba(8, 20, 38, 0.55) !important;
+  border-color: rgba(188, 220, 255, 0.24) !important;
+  color: #f4faff !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-check-row {
+  color: rgba(235, 244, 255, 0.92) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-editor .avm-field label,
+.home-layout-root--ict-wing .mail-settings-modal .avm-field label {
+  color: rgba(235, 244, 255, 0.92) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-editor input,
+.home-layout-root--ict-wing .mail-settings-editor select,
+.home-layout-root--ict-wing .mail-settings-editor textarea {
+  background: rgba(8, 20, 38, 0.72) !important;
+  border: 1px solid rgba(181, 214, 255, 0.4) !important;
+  color: #f6faff !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-list-panel .avm-table tbody tr:hover {
+  background: rgba(116, 171, 255, 0.1) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-row-active {
+  background: rgba(116, 171, 255, 0.18) !important;
+  box-shadow: inset 3px 0 0 #7eb6ff;
+}
+
+.home-layout-root--ict-wing .mail-settings-row-active .avm-btn-edit {
+  background: #0b618f !important;
+  color: #fff !important;
+  border-color: rgba(188, 220, 255, 0.45) !important;
+}
+
+.home-layout-root--ict-wing .mail-settings-editing-pill {
+  color: #d8ebff;
+  background: rgba(116, 171, 255, 0.2);
+  border-color: rgba(188, 220, 255, 0.35);
+}
+
+/* Portal modal (outside content-dashboard) — keep ICT look + centered */
+body.wing-theme-ict .mail-settings-modal-overlay,
+.home-layout-root--ict-wing ~ * .mail-settings-modal-overlay {
+  background: rgba(3, 12, 24, 0.6) !important;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+body.wing-theme-ict .mail-settings-modal,
+.mail-settings-modal-overlay .mail-settings-modal {
+  background: linear-gradient(145deg, rgba(7, 18, 34, 0.92), rgba(10, 24, 45, 0.9)) !important;
+  border: 1px solid rgba(188, 220, 255, 0.28) !important;
+  box-shadow: 0 22px 52px rgba(2, 8, 22, 0.5) !important;
+  color: #f6faff;
+}
+
+body.wing-theme-ict .mail-settings-modal .avm-modal-header h2,
+.mail-settings-modal-overlay .mail-settings-modal .avm-modal-header h2 {
+  color: #f8fbff !important;
+}
+
+body.wing-theme-ict .mail-settings-modal .avm-field label,
+body.wing-theme-ict .mail-settings-modal .mail-settings-check-row,
+body.wing-theme-ict .mail-settings-modal .mail-settings-modal-hint,
+.mail-settings-modal-overlay .mail-settings-modal .avm-field label,
+.mail-settings-modal-overlay .mail-settings-modal .mail-settings-check-row,
+.mail-settings-modal-overlay .mail-settings-modal .mail-settings-modal-hint {
+  color: rgba(235, 244, 255, 0.92) !important;
+}
+
+body.wing-theme-ict .mail-settings-modal input,
+body.wing-theme-ict .mail-settings-modal select,
+body.wing-theme-ict .mail-settings-modal textarea,
+.mail-settings-modal-overlay .mail-settings-modal input,
+.mail-settings-modal-overlay .mail-settings-modal select,
+.mail-settings-modal-overlay .mail-settings-modal textarea {
+  background: rgba(8, 20, 38, 0.72) !important;
+  border: 1px solid rgba(181, 214, 255, 0.4) !important;
+  color: #f6faff !important;
+}
+
+body.wing-theme-ict .mail-settings-modal-actions,
+.mail-settings-modal-overlay .mail-settings-modal-actions {
+  background: rgba(7, 18, 34, 0.94) !important;
+  border-top-color: rgba(188, 220, 255, 0.22) !important;
+}
+
+body.wing-theme-ict .mail-settings-btn-test,
+.mail-settings-modal-overlay .mail-settings-btn-test {
+  background: #1d7eb0 !important;
+  border-color: rgba(188, 220, 255, 0.45) !important;
+  color: #fff !important;
+}
+
+body.wing-theme-ict .mail-settings-test-result,
+.mail-settings-modal-overlay .mail-settings-test-result {
+  background: rgba(8, 20, 38, 0.7) !important;
+  border-color: rgba(188, 220, 255, 0.28) !important;
+  color: rgba(235, 244, 255, 0.92) !important;
+}
+
+body.wing-theme-ict .mail-settings-test-result.is-ok,
+.mail-settings-modal-overlay .mail-settings-test-result.is-ok {
+  background: rgba(21, 128, 61, 0.22) !important;
+  border-color: rgba(74, 222, 128, 0.45) !important;
+  color: #bbf7d0 !important;
+}
+
+body.wing-theme-ict .mail-settings-test-result.is-fail,
+.mail-settings-modal-overlay .mail-settings-test-result.is-fail {
+  background: rgba(185, 28, 28, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #fecaca !important;
+}
+
+body.wing-theme-ict .mail-settings-test-result.is-pending,
+.mail-settings-modal-overlay .mail-settings-test-result.is-pending {
+  background: rgba(11, 97, 143, 0.28) !important;
+  border-color: rgba(125, 211, 252, 0.4) !important;
+  color: #bae6fd !important;
+}
+
+@media (max-width: 980px) {
+  .mail-settings-page.avm-container {
+    overflow: auto;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .mail-settings-split {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .mail-settings-list-panel,
+  .mail-settings-editor {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .mail-settings-list-panel .avm-table-scroll,
+  .mail-settings-editor-scroll {
+    overflow: visible;
+    flex: none;
+  }
+}

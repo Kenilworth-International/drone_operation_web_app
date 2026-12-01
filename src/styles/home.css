@@ -171,6 +171,30 @@
     box-sizing: border-box;
 }
 
+/* ICT Mail Settings: fill viewport; list + editor use remaining height */
+.content-dashboard.content-dashboard--mail-settings {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 0;
+    background: transparent;
+}
+
+.content-dashboard.content-dashboard--mail-settings > * {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
 /* Financial Cards: page chrome fixed; only card/settlement body scrolls */
 .content-dashboard.content-dashboard--financial-cards {
     overflow: hidden;

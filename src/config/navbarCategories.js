@@ -40,6 +40,7 @@ import {
   FaReceipt,
   FaTags,
   FaGasPump,
+  FaEnvelope,
 } from 'react-icons/fa';
 
 const navbarCategories = [
@@ -108,6 +109,7 @@ const navbarCategories = [
           { path: '/home/ict/system-admin/auth-controls', label: 'Auth Controls', icon: FaKey },
           { path: '/home/ict/system-admin/logs-report', label: 'Logs Report', icon: FaClipboardList },
           { path: '/home/ict/system-admin/master-data-update', label: 'Master Data Update', icon: FaTools },
+          { path: '/home/ict/system-admin/mail-settings', label: 'Mail Settings', icon: FaEnvelope },
         ],
       },
     ],

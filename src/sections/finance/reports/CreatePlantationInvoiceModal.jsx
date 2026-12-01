@@ -8,6 +8,8 @@ import {
   useGetPlantationFinalInvoiceDraftMutation,
   useCreatePlantationInvoiceMutation,
   useLazyGetPlantationInvoiceByIdQuery,
+  useGetPlantationInvoiceEmailRecipientsMutation,
+  useSendPlantationInvoiceEmailMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
 import { useGetFuelCategoriesQuery } from '../../../api/services/assetsApi';
 import '../../../styles/plantationInvoice.css';
@@ -105,6 +107,8 @@ export default function CreatePlantationInvoiceModal({
   const [fetchFinalDraft, { isLoading: finalDraftLoading }] = useGetPlantationFinalInvoiceDraftMutation();
   const [createInvoice, { isLoading: saving }] = useCreatePlantationInvoiceMutation();
   const [loadInvoice] = useLazyGetPlantationInvoiceByIdQuery();
+  const [fetchEmailRecipients] = useGetPlantationInvoiceEmailRecipientsMutation();
+  const [sendInvoiceEmail, { isLoading: sendingEmail }] = useSendPlantationInvoiceEmailMutation();
 
   const draftLoading = postDraftLoading || preDraftLoading || finalDraftLoading;
   const isPre = mode === 'pre';
@@ -129,6 +133,10 @@ export default function CreatePlantationInvoiceModal({
   const [spreadRateInput, setSpreadRateInput] = useState('');
   const [scoutRateInput, setScoutRateInput] = useState('');
   const [manualPriorCredit, setManualPriorCredit] = useState('');
+  const [sendEmail, setSendEmail] = useState(true);
+  const [emailRecipients, setEmailRecipients] = useState(null);
+  const [selectedPlantationContactIds, setSelectedPlantationContactIds] = useState([]);
+  const [selectedEstateContactIds, setSelectedEstateContactIds] = useState({});
   const fuelDefaultsAppliedRef = useRef(false);
 
   const onCloseRef = useRef(onClose);
@@ -164,12 +172,47 @@ export default function CreatePlantationInvoiceModal({
       setSpreadRateInput('');
       setScoutRateInput('');
       setManualPriorCredit('');
+      setSendEmail(true);
+      setEmailRecipients(null);
+      setSelectedPlantationContactIds([]);
+      setSelectedEstateContactIds({});
       fuelDefaultsAppliedRef.current = false;
       return undefined;
     }
     const t = window.setTimeout(() => setOverlayReady(true), 200);
     return () => window.clearTimeout(t);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !plantationId || !estateIdsKey) return undefined;
+    const estates = estateIdsKey.split(',').map((v) => Number(v));
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await fetchEmailRecipients({
+          plantationId,
+          estateIds: estates,
+        }).unwrap();
+        if (cancelled) return;
+        setEmailRecipients(data || null);
+        setSelectedPlantationContactIds(
+          (data?.plantationContacts || []).filter((c) => c.billEnabled).map((c) => c.id)
+        );
+        const estateMap = {};
+        (data?.estates || []).forEach((est) => {
+          estateMap[est.estateId] = (est.contacts || [])
+            .filter((c) => c.billEnabled)
+            .map((c) => c.id);
+        });
+        setSelectedEstateContactIds(estateMap);
+      } catch {
+        if (!cancelled) setEmailRecipients(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, plantationId, estateIdsKey, fetchEmailRecipients]);
 
   useEffect(() => {
     if (!open || !plantationId || !estateIdsKey) return undefined;
@@ -684,6 +727,39 @@ export default function CreatePlantationInvoiceModal({
               ? 'Settlement invoice created (balance)'
               : 'Settlement invoice created (full)'
       );
+
+      if (sendEmail) {
+        const hasAny =
+          selectedPlantationContactIds.length > 0 ||
+          Object.values(selectedEstateContactIds).some((ids) => (ids || []).length > 0);
+        if (!hasAny) {
+          toast.warn('No bill recipients selected — email skipped');
+        } else {
+          try {
+            const emailResult = await sendInvoiceEmail({
+              invoiceId: created.id,
+              plantationContactIds: selectedPlantationContactIds,
+              estateContactIds: selectedEstateContactIds,
+            }).unwrap();
+            if (emailResult?.skipped) {
+              toast.warn(emailResult.warning || 'Email skipped');
+            } else if (emailResult?.failed > 0) {
+              toast.warn(
+                `Emailed ${emailResult.sent || 0}; ${emailResult.failed} failed`
+              );
+            } else {
+              toast.success(`Emailed ${emailResult?.sent || 0} recipient(s)`);
+            }
+          } catch (mailErr) {
+            toast.warn(
+              mailErr?.data?.message ||
+                mailErr?.message ||
+                'Invoice saved but email send failed'
+            );
+          }
+        }
+      }
+
       const full = await loadInvoice(created.id).unwrap();
       onCreated?.(full);
       onClose();
@@ -879,14 +955,6 @@ export default function CreatePlantationInvoiceModal({
                         ? 'Credit note (coverage exceeds sprayed work — not a tax invoice)'
                         : 'Advance / credit reconciliation'}
                     </strong>
-                    {draft.linked_pre_invoice ? (
-                      <p>
-                        Linked pre-invoice #{draft.linked_pre_invoice.invoice_no} — prepaid LKR{' '}
-                        {formatMoney(draft.prepaid_applied)}.
-                      </p>
-                    ) : (
-                      <p>No matching same-month pre-invoice for this plantation / period / estates.</p>
-                    )}
                     {priorCredit > 0 ? (
                       <p>
                         {m2MonthLabel} credit already applied on the pre-invoice: LKR{' '}
@@ -1238,6 +1306,99 @@ export default function CreatePlantationInvoiceModal({
           )}
         </div>
 
+        {!createBlocked && !loadError ? (
+          <div className="inv-email-recipients" style={{ marginTop: 16 }}>
+            <label className="inv-email-recipients__master" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={sendEmail}
+                onChange={(e) => setSendEmail(e.target.checked)}
+              />
+              <span>
+                Email bill contacts after create
+                {isFinal || isCreditNote
+                  ? ' (final/CN attaches work summaries to plantation email)'
+                  : ''}
+              </span>
+            </label>
+            {sendEmail ? (
+              <div className="inv-email-recipients__lists" style={{ marginTop: 10 }}>
+                <div>
+                  <strong style={{ fontSize: 13 }}>Plantation</strong>
+                  {(emailRecipients?.plantationContacts || []).length === 0 ? (
+                    <p style={{ margin: '4px 0', fontSize: 12, color: '#889' }}>
+                      No bill-enabled plantation contacts
+                    </p>
+                  ) : (
+                    <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
+                      {(emailRecipients.plantationContacts || []).map((c) => (
+                        <li key={`p-${c.id}`} style={{ fontSize: 13, marginBottom: 4 }}>
+                          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                            <input
+                              type="checkbox"
+                              checked={selectedPlantationContactIds.includes(c.id)}
+                              onChange={(e) => {
+                                setSelectedPlantationContactIds((prev) =>
+                                  e.target.checked
+                                    ? [...prev, c.id]
+                                    : prev.filter((id) => id !== c.id)
+                                );
+                              }}
+                            />
+                            <span>
+                              {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {(emailRecipients?.estates || []).map((est) => (
+                  <div key={est.estateId} style={{ marginTop: 10 }}>
+                    <strong style={{ fontSize: 13 }}>{est.estateName}</strong>
+                    {(est.contacts || []).length === 0 ? (
+                      <p style={{ margin: '4px 0', fontSize: 12, color: '#889' }}>
+                        No bill-enabled estate contacts
+                      </p>
+                    ) : (
+                      <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
+                        {(est.contacts || []).map((c) => (
+                          <li key={`e-${est.estateId}-${c.id}`} style={{ fontSize: 13, marginBottom: 4 }}>
+                            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                              <input
+                                type="checkbox"
+                                checked={(selectedEstateContactIds[est.estateId] || []).includes(
+                                  c.id
+                                )}
+                                onChange={(e) => {
+                                  setSelectedEstateContactIds((prev) => {
+                                    const cur = prev[est.estateId] || [];
+                                    const next = e.target.checked
+                                      ? [...cur, c.id]
+                                      : cur.filter((id) => id !== c.id);
+                                    return { ...prev, [est.estateId]: next };
+                                  });
+                                }}
+                              />
+                              <span>
+                                {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+                <p style={{ margin: '8px 0 0', fontSize: 11, color: '#607787' }}>
+                  Ticks apply to this send only — they do not change master bill contacts.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <footer className="plantation-invoice-modal-footer">
           <button
             type="button"
@@ -1251,6 +1412,7 @@ export default function CreatePlantationInvoiceModal({
             className="plantation-invoice-btn plantation-invoice-btn-primary"
             disabled={
               saving ||
+              sendingEmail ||
               draftLoading ||
               createBlocked ||
               Boolean(loadError) ||
@@ -1260,8 +1422,10 @@ export default function CreatePlantationInvoiceModal({
             }
             onClick={handleCreate}
           >
-            {saving
-              ? 'Saving…'
+            {saving || sendingEmail
+              ? sendingEmail
+                ? 'Emailing…'
+                : 'Saving…'
               : isPre
                 ? 'Send pre-invoice'
                 : isCreditNote

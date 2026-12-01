@@ -106,6 +106,7 @@ export const baseApi = createApi({
     'MaintenanceVouchers', 'PurchaseOrderVouchers', 'PurchaseOrderRefunds', 'VoucherPayments',
     'PayrollComponents', 'PayrollSchemes', 'PayrollAssignments', 'PayrollStatutory',
     'PayrollMail', 'PayrollPeriods', 'PayrollPayslips',
+    'BillContacts', 'SystemMailProfiles', 'SystemMailTemplates',
     'VehicleApp', 'PoolVehicleTasks',
     'EmpOrgStructure',
     'SystemMaintenance',

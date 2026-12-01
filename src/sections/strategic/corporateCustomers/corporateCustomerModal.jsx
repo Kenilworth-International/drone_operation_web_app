@@ -377,6 +377,7 @@ export function CustomerDetailsModal({
   scalarFields = null,
   emailsPanel = null,
   compact = false,
+  size = null,
   focusKey = null,
 }) {
   const FocusIcon = (focusKey && FOCUS_ICONS[focusKey]) || null;
@@ -388,9 +389,19 @@ export function CustomerDetailsModal({
         : focusKey === 'plantation_code' || focusKey === 'emails' || focusKey === 'retention'
           ? 'address'
           : focusKey || 'default';
+  const sizeClass =
+    size === 'xl'
+      ? ' cc-modal--xl'
+      : size === 'lg' || focusKey === 'emails'
+        ? ' cc-modal--lg'
+        : '';
 
   const body = (
-    <div className={`cc-modal-body${compact ? ' cc-modal-body--compact' : ''}`}>
+    <div
+      className={`cc-modal-body${compact ? ' cc-modal-body--compact' : ''}${
+        focusKey === 'emails' ? ' cc-modal-body--bill-contacts' : ''
+      }`}
+    >
       <PlantationBanner row={row} compact={compact} />
       {ratesPanel}
       {emailsPanel}
@@ -447,7 +458,7 @@ export function CustomerDetailsModal({
       onClick={onClose}
     >
       <div
-        className={`cc-modal cc-modal--details${compact ? ' cc-modal--compact' : ''} cc-modal--accent-${accent}`}
+        className={`cc-modal cc-modal--details${compact ? ' cc-modal--compact' : ''}${sizeClass} cc-modal--accent-${accent}`}
         role="dialog"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}

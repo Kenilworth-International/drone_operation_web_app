@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FaCreditCard, FaPlus, FaEdit, FaTrash, FaArrowUp, FaArrowDown, FaHistory, FaEye, FaFileInvoice, FaPrint, FaUpload, FaSearch, FaReceipt, FaBan } from 'react-icons/fa';
+import { FaCreditCard, FaPlus, FaEdit, FaTrash, FaArrowUp, FaArrowDown, FaHistory, FaEye, FaFileInvoice, FaPrint, FaUpload, FaSearch, FaReceipt, FaBan, FaUndo } from 'react-icons/fa';
 import {
   useGetUsersQuery,
   useGetOwnVehiclesQuery,
@@ -278,8 +278,8 @@ const FinancialCards = () => {
   const [cardStatusFilter, setCardStatusFilter] = useState('active'); // active | deactive | canceled | expired | all
 
   const [showCardModal, setShowCardModal] = useState(false);
-  const [cardStatusModal, setCardStatusModal] = useState(null); // { id, holder, no }
-  const [pendingCardStatus, setPendingCardStatus] = useState(0); // 0 | 2 | 3
+  const [cardStatusModal, setCardStatusModal] = useState(null); // { id, holder, no, mode: 'inactive'|'activate', currentActivated }
+  const [pendingCardStatus, setPendingCardStatus] = useState(0); // 0 | 1 | 2 | 3
   const [cardStatusSaving, setCardStatusSaving] = useState(false);
   const [showTransactionModal, setShowTransactionModal] = useState(false);
   const [showCardDetails, setShowCardDetails] = useState(false);
@@ -873,13 +873,16 @@ const FinancialCards = () => {
     }
   };
 
-  const openCardStatusModal = (card) => {
+  const openCardStatusModal = (card, mode = 'inactive') => {
+    const currentActivated = Number(card.activated);
     setCardStatusModal({
       id: card.id,
       holder: card.card_holder || 'N/A',
       no: card.no || '',
+      mode,
+      currentActivated,
     });
-    setPendingCardStatus(0);
+    setPendingCardStatus(mode === 'activate' ? 1 : 0);
   };
 
   const closeCardStatusModal = () => {
@@ -891,14 +894,25 @@ const FinancialCards = () => {
   const handleConfirmCardStatus = async () => {
     if (!cardStatusModal?.id) return;
     const activated = Number(pendingCardStatus);
-    if (![0, 2, 3].includes(activated)) {
+    const isActivate = cardStatusModal.mode === 'activate';
+    if (isActivate) {
+      if (activated !== 1) {
+        toast.warn('Choose Active to restore this card');
+        return;
+      }
+    } else if (![0, 2, 3].includes(activated)) {
       toast.warn('Choose Deactive, Canceled, or Expired');
       return;
     }
     setCardStatusSaving(true);
     try {
-      const result = await deleteCard({ id: cardStatusModal.id, activated }).unwrap();
-      toast.success(result?.message || 'Card status updated');
+      if (isActivate) {
+        await updateCard({ id: cardStatusModal.id, activated: 1 }).unwrap();
+        toast.success('Card activated again');
+      } else {
+        const result = await deleteCard({ id: cardStatusModal.id, activated }).unwrap();
+        toast.success(result?.message || 'Card status updated');
+      }
       setCardStatusModal(null);
       setPendingCardStatus(0);
       refetchCards();
@@ -1771,12 +1785,20 @@ const FinancialCards = () => {
                           {!isCardInactive ? (
                             <button
                               className="btn-card-icon-financial-cards btn-card-danger-financial-cards"
-                              onClick={() => openCardStatusModal(card)}
+                              onClick={() => openCardStatusModal(card, 'inactive')}
                               title="Set card inactive status"
                             >
                               <FaTrash />
                             </button>
-                          ) : null}
+                          ) : (
+                            <button
+                              className="btn-card-icon-financial-cards btn-card-reactivate-financial-cards"
+                              onClick={() => openCardStatusModal(card, 'activate')}
+                              title="Activate card again"
+                            >
+                              <FaUndo />
+                            </button>
+                          )}
                         </div>
                       </div>
                       {cardStatusBadge ? (
@@ -2825,7 +2847,7 @@ const FinancialCards = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header-financial-cards">
-              <h2>Set card status</h2>
+              <h2>{cardStatusModal.mode === 'activate' ? 'Activate card again' : 'Set card status'}</h2>
               <button
                 type="button"
                 className="modal-close-financial-cards"
@@ -2836,28 +2858,44 @@ const FinancialCards = () => {
               </button>
             </div>
             <div className="modal-form-financial-cards">
-              <p className="card-status-modal-intro-financial-cards">
-                Choose why <strong>{cardStatusModal.holder}</strong> should leave active use.
-                The card will be unlinked from any assigned user/vehicle.
-              </p>
+              {cardStatusModal.mode === 'activate' ? (
+                <p className="card-status-modal-intro-financial-cards">
+                  Restore <strong>{cardStatusModal.holder}</strong> to active use?
+                  You can assign a user/vehicle again after activation.
+                </p>
+              ) : (
+                <p className="card-status-modal-intro-financial-cards">
+                  Choose why <strong>{cardStatusModal.holder}</strong> should leave active use.
+                  The card will be unlinked from any assigned user/vehicle.
+                </p>
+              )}
               <div className="card-status-options-financial-cards" role="radiogroup" aria-label="Card status">
-                {[
-                  {
-                    value: 0,
-                    title: 'Deactive',
-                    detail: 'Temporarily inactive — can be reviewed later.',
-                  },
-                  {
-                    value: 2,
-                    title: 'Canceled',
-                    detail: 'Card was canceled with the bank or no longer issued.',
-                  },
-                  {
-                    value: 3,
-                    title: 'Expired',
-                    detail: 'Card validity ended and should not be used.',
-                  },
-                ].map((opt) => {
+                {(cardStatusModal.mode === 'activate'
+                  ? [
+                      {
+                        value: 1,
+                        title: 'Active',
+                        detail: 'Make this card available for use again.',
+                      },
+                    ]
+                  : [
+                      {
+                        value: 0,
+                        title: 'Deactive',
+                        detail: 'Temporarily inactive — can be reviewed later.',
+                      },
+                      {
+                        value: 2,
+                        title: 'Canceled',
+                        detail: 'Card was canceled with the bank or no longer issued.',
+                      },
+                      {
+                        value: 3,
+                        title: 'Expired',
+                        detail: 'Card validity ended and should not be used.',
+                      },
+                    ]
+                ).map((opt) => {
                   const selected = Number(pendingCardStatus) === opt.value;
                   return (
                     <button
@@ -2892,7 +2930,11 @@ const FinancialCards = () => {
                   onClick={handleConfirmCardStatus}
                   disabled={cardStatusSaving}
                 >
-                  {cardStatusSaving ? 'Saving…' : 'Confirm'}
+                  {cardStatusSaving
+                    ? 'Saving…'
+                    : cardStatusModal.mode === 'activate'
+                      ? 'Activate'
+                      : 'Confirm'}
                 </button>
               </div>
             </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
+import { COMPANY } from '../../../config/companyConstants';
 import { downloadEstateStatementPdf } from './plantationInvoicePdfExport';
 
 const formatMoney = (n) =>
@@ -43,6 +44,8 @@ export default function EstateStatementPrint({ statement, onClose }) {
     ? statement.org_address_lines
     : formatAddressLines(statement.org_address);
   const estateNames = (statement.estate_names || []).filter(Boolean);
+  const contactPhone =
+    COMPANY.emergencyContact || COMPANY.phone || statement.telephone || '';
 
   const handleCreatePdf = async () => {
     setPdfLoading(true);
@@ -117,8 +120,8 @@ export default function EstateStatementPrint({ statement, onClose }) {
                     {line}
                   </span>
                 ))}
-                {statement.telephone ? (
-                  <span className="address-line">{statement.telephone}</span>
+                {contactPhone ? (
+                  <span className="address-line">{contactPhone}</span>
                 ) : null}
                 {statement.email ? <span className="address-line">{statement.email}</span> : null}
               </div>
@@ -246,7 +249,12 @@ export default function EstateStatementPrint({ statement, onClose }) {
           </div>
 
           <footer className="plantation-invoice-doc-footer">
-            Estate statement · not a tax invoice
+            <span>Estate statement · not a tax invoice</span>
+            {contactPhone ? (
+              <span className="plantation-invoice-doc-footer-stamp">
+                Emergency contact: {contactPhone}
+              </span>
+            ) : null}
           </footer>
         </article>
       </div>

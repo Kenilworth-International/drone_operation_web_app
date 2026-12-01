@@ -1625,8 +1625,11 @@ function SettingsPanel() {
       </div>
 
       <div className="payroll-section-card">
-        <h4>Payroll mailbox</h4>
-        <p className="payroll-hint">Shared mailbox for payslip emails.</p>
+        <h4>Payroll mailbox (legacy)</h4>
+        <p className="payroll-hint">
+          Payslip emails send via ICT Mail Settings (company default profile + payroll_payslip
+          template). Legacy mailbox below is kept for footer note / PDF password only.
+        </p>
 
         <div className="payroll-mail-block">
           <h5>Mailbox</h5>

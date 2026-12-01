@@ -1,10 +1,20 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY } from '../../../config/companyConstants';
 import {
   isBillableServiceLine,
   sumInvoiceLineHa,
   sumInvoiceLinePlans,
 } from './plantationInvoiceFuelSurcharge';
+
+function invoiceContactPhone(source) {
+  return (
+    COMPANY.emergencyContact ||
+    COMPANY.phone ||
+    (source && source.telephone ? String(source.telephone) : '') ||
+    ''
+  );
+}
 
 const formatMoney = (n) =>
   Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -141,9 +151,10 @@ export function downloadPlantationInvoicePdf(invoice) {
   const govtUid = String(invoice.br || '').trim();
   const vatNo = String(invoice.vat_no || '').trim();
   const tinNo = String(invoice.tin_no || '').trim();
+  const contactPhone = invoiceContactPhone(invoice);
   const orgDetailLines = [
     ...orgAddr,
-    invoice.telephone ? String(invoice.telephone) : null,
+    contactPhone || null,
     invoice.email ? String(invoice.email) : null,
     govtUid ? `Govt. UID: ${govtUid}` : null,
     tinNo ? `TIN: ${tinNo}` : null,
@@ -367,7 +378,14 @@ export function downloadPlantationInvoicePdf(invoice) {
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(10);
   doc.setTextColor(71, 85, 105);
-  doc.text('Thank you for doing business with us.', pageWidth / 2, footerY, { align: 'center' });
+  doc.text('Thank you for doing business with us.', pageWidth / 2, footerY - (contactPhone ? 4 : 0), {
+    align: 'center',
+  });
+  if (contactPhone) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`Emergency contact: ${contactPhone}`, pageWidth / 2, footerY + 1, { align: 'center' });
+  }
 
   const safeNo = String(invoice.invoice_no || 'invoice').replace(/[^\w-]+/g, '_');
   doc.save(`Tax_Invoice_${safeNo}.pdf`);
@@ -391,9 +409,10 @@ export function downloadEstateStatementPdf(statement) {
   const stmtOrgAddr = statement.org_address_lines?.length
     ? statement.org_address_lines
     : addressLines(statement.org_address);
+  const stmtContactPhone = invoiceContactPhone(statement);
   const stmtOrgDetails = [
     ...stmtOrgAddr,
-    statement.telephone ? String(statement.telephone) : null,
+    stmtContactPhone || null,
     statement.email ? String(statement.email) : null,
   ].filter(Boolean);
   const orgY = drawRightOrgBlock(

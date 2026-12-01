@@ -10,10 +10,14 @@ import { withCurrentWingSearch } from '../../../config/wingRouteGuard';
 import '../../../styles/corporateCustomers.css';
 import { CustomerDetailsModal, formatRate, formatRetention } from './corporateCustomerModal';
 import PlantationRatePicker from './PlantationRatePicker';
-import PlantationEmailsEditor, {
+import {
   formatEmailsPreview,
   parseEmailsList,
 } from './PlantationEmailsEditor';
+import {
+  PlantationBillContactsEditor,
+  PlantationEstatesDrawer,
+} from './BillContactsEditor';
 
 const EMPTY_FORM = {
   plantation_code: '',
@@ -36,10 +40,10 @@ const FOCUS_META = {
     saveLabel: 'Save code',
   },
   emails: {
-    title: 'Emails',
-    subtitle: 'Contact emails for this plantation. You can add more than one.',
+    title: 'Bill contacts',
+    subtitle: 'Name, position, email, and bill toggle for plantation invoice emails.',
     emailsEditor: true,
-    saveLabel: 'Save emails',
+    saveLabel: 'Done',
   },
   spray: {
     title: 'Spray rate',
@@ -219,6 +223,7 @@ function CorporateCustomers() {
   const [editRow, setEditRow] = useState(null);
   const [editFocus, setEditFocus] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [estatesDrawerRow, setEstatesDrawerRow] = useState(null);
 
   const plantations = useMemo(() => {
     const list = response?.data;
@@ -265,13 +270,9 @@ function CorporateCustomers() {
       : focusMeta.addressFields || focusMeta.scalarFields;
     if (!fields?.length) return;
     if (focusMeta.emailsEditor) {
-      const bad = (form.emails || []).filter(
-        (em) => em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(em)
-      );
-      if (bad.length) {
-        toast.error(`Invalid email: ${bad[0]}`);
-        return;
-      }
+      closeModals();
+      refetch();
+      return;
     }
     if (editFocus === 'retention') {
       const available =
@@ -393,9 +394,13 @@ function CorporateCustomers() {
                 ) : (
                   filtered.map((row) => (
                     <tr key={row.id}>
-                      <td className="cc-name" title="Plantation name cannot be changed">
+                      <ClickableCell
+                        className="cc-name"
+                        title="Open estates & bill contacts"
+                        onOpen={() => setEstatesDrawerRow(row)}
+                      >
                         {row.plantation || row.name || `#${row.id}`}
-                      </td>
+                      </ClickableCell>
                       <ClickableCell
                         className="cc-code"
                         title="Update plantation code"
@@ -481,14 +486,22 @@ function CorporateCustomers() {
           onChange={onFormChange}
           onClose={closeModals}
           compact
+          size={focusMeta.emailsEditor ? 'xl' : null}
           focusKey={editFocus}
-          formProps={isFieldFocus ? { onSubmit: handleSaveFields } : undefined}
+          formProps={
+            isFieldFocus && !focusMeta.emailsEditor
+              ? { onSubmit: handleSaveFields }
+              : undefined
+          }
           includeAddresses={Boolean(focusMeta.addressFields)}
           addressFields={focusMeta.addressFields || null}
           scalarFields={focusMeta.scalarFields || null}
           emailsPanel={
             focusMeta.emailsEditor ? (
-              <PlantationEmailsEditor emails={form.emails} onChange={onFormChange} />
+              <PlantationBillContactsEditor
+                plantationId={editRow.id}
+                onChanged={() => refetch()}
+              />
             ) : null
           }
           ratesPanel={
@@ -501,7 +514,11 @@ function CorporateCustomers() {
             ) : null
           }
           footer={
-            isFieldFocus ? (
+            focusMeta.emailsEditor ? (
+              <button type="button" className="cc-btn cc-btn--primary" onClick={closeModals}>
+                Done
+              </button>
+            ) : isFieldFocus ? (
               <>
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={closeModals}>
                   Cancel
@@ -518,6 +535,12 @@ function CorporateCustomers() {
           }
         />
       ) : null}
+
+      <PlantationEstatesDrawer
+        plantation={estatesDrawerRow}
+        open={Boolean(estatesDrawerRow)}
+        onClose={() => setEstatesDrawerRow(null)}
+      />
     </div>
   );
 }

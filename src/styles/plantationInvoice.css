@@ -1086,19 +1086,45 @@
   .plantation-invoice-document,
   .estate-statement-document {
     width: 100% !important;
-    min-height: 277mm;
+    min-height: auto !important;
+    height: auto !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 10mm 10mm 8mm !important;
     box-shadow: none !important;
     page-break-after: avoid;
-    display: flex !important;
-    flex-direction: column;
+    /* Block layout on print — flex + min-height collapses body to blank page */
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  .plantation-invoice-doc-main {
+    display: block !important;
+    flex: none !important;
+    min-height: auto !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .plantation-invoice-doc-footer {
-    margin-top: auto;
+    display: block !important;
+    margin-top: 14px !important;
     padding-top: 10px;
+    page-break-inside: avoid;
+  }
+
+  .plantation-invoice-doc-table,
+  .plantation-invoice-doc-table thead,
+  .plantation-invoice-doc-table tbody,
+  .plantation-invoice-doc-table tfoot,
+  .plantation-invoice-doc-table tr,
+  .plantation-invoice-doc-table th,
+  .plantation-invoice-doc-table td,
+  .plantation-invoice-doc-parties,
+  .plantation-invoice-doc-bottom,
+  .plantation-invoice-doc-summary-box,
+  .plantation-invoice-tax-summary {
+    visibility: visible !important;
   }
 }
 

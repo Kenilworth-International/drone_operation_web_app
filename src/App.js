@@ -108,6 +108,7 @@ import MovementHub from './sections/stock-assets/MovementHub';
 import ProcurementProcess from './sections/stock-assets/ProcurementProcess';
 import CentralStores from './sections/stock-assets/CentralStores';
 import MasterData from './sections/ict/masterData/MasterData';
+import MailSettingsPage from './sections/ict/mailSettings/MailSettingsPage';
 import PlantationExternalShell from './sections/plantation/plantationDashboard/PlantationExternalShell';
 import PlantationHomeTab from './sections/plantation/plantationDashboard/tabs/PlantationHomeTab';
 import PlantationCalendarTab from './sections/plantation/plantationDashboard/tabs/PlantationCalendarTab';
@@ -1115,6 +1116,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <MasterData mode="masters" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="ict/system-admin/mail-settings"
+            element={
+              <ProtectedRoute>
+                <MailSettingsPage />
               </ProtectedRoute>
             }
           />

@@ -251,6 +251,32 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
     }),
+    getPlantationInvoiceEmailRecipients: builder.mutation({
+      queryFn: async (body) => {
+        const result = await nodeBackendBaseQuery(
+          { url: '/api/plantation-invoices/email-recipients', method: 'POST', body },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+    }),
+    sendPlantationInvoiceEmail: builder.mutation({
+      queryFn: async ({ invoiceId, ...body }) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: `/api/plantation-invoices/${invoiceId}/send-email`,
+            method: 'POST',
+            body: { invoiceId, ...body },
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+    }),
   }),
 });
 
@@ -271,4 +297,6 @@ export const {
   useListPlantationInvoicePaymentsQuery,
   useAddPlantationInvoicePaymentMutation,
   useVoidPlantationInvoicePaymentMutation,
+  useGetPlantationInvoiceEmailRecipientsMutation,
+  useSendPlantationInvoiceEmailMutation,
 } = plantationInvoiceApi;
