@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { FaPlus, FaSave, FaTrash } from 'react-icons/fa';
+import React, { useEffect, useMemo, useState } from 'react';
+import { FaCopy, FaPlus, FaSave, FaTrash } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import {
   useListPlantationBillContactsQuery,
@@ -19,21 +19,27 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
 const EMPTY_DRAFT = { fullName: '', position: '', email: '', billEnabled: true };
 
+function normalizeEmail(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase();
+}
+
 function ContactRows({
   contacts,
   saving,
   onSave,
   onDelete,
   onToggleBill,
+  hint,
+  beforeAdd,
 }) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [error, setError] = useState('');
 
   const add = async (e) => {
     e.preventDefault();
-    const email = String(draft.email || '')
-      .trim()
-      .toLowerCase();
+    const email = normalizeEmail(draft.email);
     if (!email || !EMAIL_RE.test(email)) {
       setError('Enter a valid email');
       return;
@@ -56,8 +62,12 @@ function ContactRows({
     <section className="cc-emails-editor cc-bill-contacts" aria-label="Bill contacts">
       <div className="cc-bill-contacts__intro">
         <p className="cc-emails-editor__hint">
-          Add plantation bill contacts. Only contacts with <strong>Bill</strong> enabled are used
-          when sending invoice emails (modal can uncheck for a single send).
+          {hint || (
+            <>
+              Add plantation bill contacts. Only contacts with <strong>Bill</strong> enabled are used
+              when sending invoice emails (modal can uncheck for a single send).
+            </>
+          )}
         </p>
         <span className="cc-bill-contacts__count">
           {contacts?.length || 0} contact{(contacts?.length || 0) === 1 ? '' : 's'}
@@ -138,6 +148,8 @@ function ContactRows({
         )}
       </div>
 
+      {beforeAdd}
+
       <div className="cc-bill-contacts__add-card">
         <h4 className="cc-bill-contacts__add-title">Add contact</h4>
         <div className="cc-bill-contacts__add">
@@ -181,6 +193,146 @@ function ContactRows({
         {error ? <p className="cc-emails-editor__error">{error}</p> : null}
       </div>
     </section>
+  );
+}
+
+/** Quick-add plantation bill contacts onto an estate (same plantation only). */
+function PlantationContactsQuickAdd({
+  plantationId,
+  estateContacts,
+  saving,
+  onAdd,
+}) {
+  const { data, isLoading } = useListPlantationBillContactsQuery(plantationId, {
+    skip: !plantationId,
+  });
+  const plantationContacts = Array.isArray(data) ? data : [];
+  const [busyEmail, setBusyEmail] = useState('');
+  const [addingAll, setAddingAll] = useState(false);
+
+  const estateEmails = useMemo(() => {
+    const set = new Set();
+    for (const c of estateContacts || []) {
+      const email = normalizeEmail(c.email);
+      if (email) set.add(email);
+    }
+    return set;
+  }, [estateContacts]);
+
+  const available = useMemo(
+    () =>
+      plantationContacts.filter((c) => {
+        const email = normalizeEmail(c.email);
+        return email && EMAIL_RE.test(email) && !estateEmails.has(email);
+      }),
+    [plantationContacts, estateEmails]
+  );
+
+  const alreadyOnEstate = plantationContacts.length - available.length;
+
+  const addOne = async (contact) => {
+    const email = normalizeEmail(contact.email);
+    if (!email) return;
+    setBusyEmail(email);
+    try {
+      await onAdd({
+        fullName: contact.fullName || '',
+        position: contact.position || '',
+        email,
+        billEnabled: contact.billEnabled !== false,
+      });
+      toast.success(`Added ${email}`);
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not add contact');
+    } finally {
+      setBusyEmail('');
+    }
+  };
+
+  const addAll = async () => {
+    if (!available.length) return;
+    setAddingAll(true);
+    let ok = 0;
+    let fail = 0;
+    for (const contact of available) {
+      try {
+        await onAdd({
+          fullName: contact.fullName || '',
+          position: contact.position || '',
+          email: normalizeEmail(contact.email),
+          billEnabled: contact.billEnabled !== false,
+        });
+        ok += 1;
+      } catch (_err) {
+        fail += 1;
+      }
+    }
+    setAddingAll(false);
+    if (ok) toast.success(`Added ${ok} plantation contact${ok === 1 ? '' : 's'}`);
+    if (fail) toast.error(`${fail} could not be added`);
+  };
+
+  if (!plantationId) return null;
+
+  return (
+    <div className="cc-bill-contacts__from-plant">
+      <div className="cc-bill-contacts__from-plant-head">
+        <div>
+          <h4 className="cc-bill-contacts__add-title">From this plantation</h4>
+          <p className="cc-emails-editor__hint">
+            Quick-add bill contacts already on the plantation this estate belongs to. Duplicates are
+            hidden.
+          </p>
+        </div>
+        {available.length > 1 ? (
+          <button
+            type="button"
+            className="cc-btn cc-btn--ghost"
+            disabled={saving || addingAll || Boolean(busyEmail)}
+            onClick={() => void addAll()}
+          >
+            <FaCopy aria-hidden /> {addingAll ? 'Adding…' : `Add all (${available.length})`}
+          </button>
+        ) : null}
+      </div>
+
+      {isLoading ? (
+        <p className="cc-emails-editor__hint">Loading plantation contacts…</p>
+      ) : !plantationContacts.length ? (
+        <p className="cc-emails-editor__empty">No plantation bill contacts yet.</p>
+      ) : !available.length ? (
+        <p className="cc-emails-editor__empty">
+          All {alreadyOnEstate} plantation contact{alreadyOnEstate === 1 ? '' : 's'} already on this
+          estate.
+        </p>
+      ) : (
+        <ul className="cc-bill-contacts__from-plant-list">
+          {available.map((c) => {
+            const email = normalizeEmail(c.email);
+            const busy = busyEmail === email || addingAll;
+            return (
+              <li key={c.id || email} className="cc-bill-contacts__from-plant-row">
+                <div className="cc-bill-contacts__from-plant-meta">
+                  <strong>{c.fullName || '—'}</strong>
+                  <span>
+                    {[c.position, email].filter(Boolean).join(' · ')}
+                    {c.billEnabled === false ? ' · Bill off' : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="cc-btn cc-btn--primary"
+                  disabled={saving || busy}
+                  onClick={() => void addOne(c)}
+                >
+                  <FaPlus aria-hidden /> {busy ? 'Adding…' : 'Add'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -240,7 +392,7 @@ export function PlantationBillContactsEditor({ plantationId, onChanged }) {
   );
 }
 
-export function EstateBillContactsEditor({ estateId, onChanged }) {
+export function EstateBillContactsEditor({ estateId, plantationId, onChanged }) {
   const { data, isLoading, refetch } = useListEstateBillContactsQuery(estateId, {
     skip: !estateId,
   });
@@ -266,6 +418,22 @@ export function EstateBillContactsEditor({ estateId, onChanged }) {
     <ContactRows
       contacts={contacts}
       saving={saving}
+      hint={
+        <>
+          Estate bill contacts for invoice emails. Only contacts with <strong>Bill</strong> enabled
+          are used (modal can uncheck for a single send).
+        </>
+      }
+      beforeAdd={
+        <PlantationContactsQuickAdd
+          plantationId={plantationId}
+          estateContacts={contacts}
+          saving={saving}
+          onAdd={async (payload) => {
+            await persist(payload);
+          }}
+        />
+      }
       onSave={async (payload) => {
         try {
           await persist(payload);
@@ -526,7 +694,11 @@ function EstateDetailPanel({ estateId }) {
         <div className="cc-estate-detail__card-head">
           <h3>Bill contacts</h3>
         </div>
-        <EstateBillContactsEditor estateId={estateId} onChanged={() => refetch()} />
+        <EstateBillContactsEditor
+          estateId={estateId}
+          plantationId={estate.plantationId}
+          onChanged={() => refetch()}
+        />
       </section>
     </div>
   );
