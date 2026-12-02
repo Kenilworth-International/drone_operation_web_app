@@ -165,6 +165,9 @@
     font-size: 12px;
     cursor: pointer;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .finance-btn-invoice-work-summary:hover {
@@ -177,6 +180,208 @@
 
 .finance-btn-credit-note-work-summary:hover {
     background: #9a3412;
+}
+
+.finance-btn-ws-create-work-summary,
+.finance-btn-ws-create-email-work-summary {
+    min-width: 0;
+    height: 30px;
+    margin: 0;
+    padding: 0 12px;
+    border: none;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    transition: background 0.12s ease, opacity 0.12s ease;
+}
+
+.finance-btn-ws-create-work-summary {
+    background: #b91c1c;
+    color: #fff;
+}
+
+.finance-btn-ws-create-work-summary:hover:not(:disabled) {
+    background: #991b1b;
+}
+
+.finance-btn-ws-create-email-work-summary {
+    background: #1d4ed8;
+    color: #fff;
+}
+
+.finance-btn-ws-create-email-work-summary:hover:not(:disabled) {
+    background: #1e40af;
+}
+
+.finance-btn-ws-create-work-summary:disabled,
+.finance-btn-ws-create-email-work-summary:disabled,
+.finance-btn-invoice-work-summary:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.finance-btn-ws-create-work-summary svg,
+.finance-btn-ws-create-email-work-summary svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.ws-email-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.ws-email-confirm-modal {
+    width: min(720px, calc(100vw - 24px));
+    max-height: min(88vh, 820px);
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.ws-email-confirm-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+.ws-email-confirm-header h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.ws-email-confirm-header p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.ws-email-confirm-close {
+    border: 0;
+    background: #f1f5f9;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #334155;
+}
+
+.ws-email-confirm-body {
+    padding: 14px 16px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.ws-email-confirm-summary {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #334155;
+}
+
+.ws-email-confirm-section {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    background: #f8fafc;
+}
+
+.ws-email-confirm-section h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f4c75;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ws-email-confirm-section h3 small {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.ws-email-confirm-meta {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 6px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+
+.ws-email-confirm-meta span {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.ws-email-confirm-meta div {
+    color: #1e293b;
+    word-break: break-word;
+}
+
+.ws-email-confirm-html {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #1e293b;
+}
+
+.ws-email-confirm-html p {
+    margin: 0 0 8px;
+}
+
+.ws-email-confirm-html p:last-child {
+    margin-bottom: 0;
+}
+
+.ws-email-confirm-attach {
+    margin: 8px 0 0;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.ws-email-confirm-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid #e2e8f0;
+    flex-shrink: 0;
 }
 
 .finance-issues-warning-work-summary {

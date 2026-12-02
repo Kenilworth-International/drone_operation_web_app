@@ -50,22 +50,35 @@ import FuelPricesModal from './FuelPricesModal';
 import { formatDriverArrivalTimeForInput, formatApiDateYmd, formatTransportTimeDisplay, getColomboYmd } from '../../utils/transportAssignment';
 import '../../styles/transportHrDashboard.css';
 
-/** Public upload hosts to try when mobile wrote to one API and HR reads another. */
-const MAINTENANCE_UPLOAD_HOSTS = [
-  '',
-  'https://dsms-web-api-dev.kenilworthinternational.com',
-  'https://dsms-web-api.kenilworthinternational.com',
-];
-const MAINTENANCE_UPLOAD_FOLDERS = ['/uploads/maintenance_requests', '/uploads/vehicle_day'];
+/** API / static hosts to try when mobile uploaded to a different environment than HR. */
+function getMaintenanceApiBases() {
+  const bases = [
+    String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/+$/, ''),
+    'https://dsms-web-api-dev.kenilworthinternational.com',
+    'https://dsms-web-api.kenilworthinternational.com',
+    String(getNodeBackendUrl() || '').replace(/\/+$/, ''),
+    typeof window !== 'undefined' ? window.location.origin : '',
+    '', // same-origin CRA proxy
+  ];
+  return [...new Set(bases.map((b) => String(b || '').trim()))];
+}
 
-function expandMaintenanceFilenameCandidates(fileName) {
-  const safe = String(fileName || '')
+const MAINTENANCE_UPLOAD_FOLDERS = ['/uploads/maintenance_requests', '/uploads/vehicle_day', '/uploads/transactions'];
+
+function maintenanceImageBasename(value) {
+  const safe = String(value || '')
     .trim()
+    .split('?')[0]
     .split(/[/\\]/)
     .pop();
+  return safe || '';
+}
+
+function expandMaintenanceFilenameCandidates(fileName) {
+  const safe = maintenanceImageBasename(fileName);
   if (!safe || !/\.(jpg|jpeg|png|webp|gif|pdf)$/i.test(safe)) return [];
   const out = [];
-  for (const host of MAINTENANCE_UPLOAD_HOSTS) {
+  for (const host of getMaintenanceApiBases()) {
     for (const folder of MAINTENANCE_UPLOAD_FOLDERS) {
       out.push(`${host}${folder}/${safe}`);
     }
@@ -116,32 +129,33 @@ function resolveMaintenanceImageCandidates(row, type) {
   if (!text) return [];
   if (text.startsWith('data:')) return [text];
 
-  const apiBase = String(getNodeBackendUrl() || '').replace(/\/+$/, '');
   const candidates = [];
+  const fileName = maintenanceImageBasename(text);
+
   if (/^https?:\/\//i.test(text)) {
     candidates.push(text);
     try {
       const parsed = new URL(text);
-      const fileName = (parsed.pathname.split('/').pop() || '').trim();
-      candidates.push(...expandMaintenanceFilenameCandidates(fileName));
       if (parsed.pathname.includes('/uploads/maintenance_requests/')) {
         candidates.push(text.replace('/uploads/maintenance_requests/', '/uploads/vehicle_day/'));
+        candidates.push(text.replace('/uploads/maintenance_requests/', '/uploads/transactions/'));
       }
     } catch (_) {}
-    return [...new Set(candidates)];
+    candidates.push(...expandMaintenanceFilenameCandidates(fileName));
+    return [...new Set(candidates.filter(Boolean))];
   }
 
   const normalizedPath = text.startsWith('/') ? text : `/${text}`;
   if (normalizedPath.startsWith('/uploads/') || normalizedPath.startsWith('/documents/')) {
-    candidates.push(`${apiBase}${normalizedPath}`);
-    candidates.push(normalizedPath);
-    const fileName = normalizedPath.split('/').pop();
+    for (const host of getMaintenanceApiBases()) {
+      candidates.push(`${host}${normalizedPath}`);
+    }
     candidates.push(...expandMaintenanceFilenameCandidates(fileName));
-    return [...new Set(candidates)];
+    return [...new Set(candidates.filter(Boolean))];
   }
 
-  candidates.push(...expandMaintenanceFilenameCandidates(text.split('/').pop()));
-  return [...new Set(candidates)];
+  candidates.push(...expandMaintenanceFilenameCandidates(fileName));
+  return [...new Set(candidates.filter(Boolean))];
 }
 
 function maintenanceMediaKind(type) {
@@ -240,6 +254,7 @@ function TransportHrDashboard() {
     failed: false,
     objectUrl: null,
     loading: false,
+    fileName: null,
   });
   const [vehicleCardModal, setVehicleCardModal] = useState({ open: false, row: null, cardId: '' });
   const [vehicleDriverModal, setVehicleDriverModal] = useState({
@@ -755,25 +770,7 @@ function TransportHrDashboard() {
   };
   const openImagePreview = (urlOrUrls, title, extra = {}) => {
     const baseUrls = Array.isArray(urlOrUrls) ? urlOrUrls : [urlOrUrls];
-    const primary = String(baseUrls[0] || '').trim();
     const urls = baseUrls.filter(Boolean).map((item) => String(item).trim());
-    if (primary) {
-      try {
-        const parsed = new URL(primary, window.location.origin);
-        urls.push(`${window.location.origin}${parsed.pathname}`);
-        if (parsed.pathname.includes('/uploads/maintenance_requests/')) {
-          urls.push(
-            `${window.location.origin}${parsed.pathname.replace(
-              '/uploads/maintenance_requests/',
-              '/uploads/vehicle_day/'
-            )}`
-          );
-        }
-      } catch (_) {}
-      if (primary.includes('/uploads/maintenance_requests/')) {
-        urls.push(primary.replace('/uploads/maintenance_requests/', '/uploads/vehicle_day/'));
-      }
-    }
     if (extra?.objectUrl) {
       urls.unshift(extra.objectUrl);
     }
@@ -787,6 +784,7 @@ function TransportHrDashboard() {
       failed: false,
       objectUrl: extra?.objectUrl || null,
       loading: Boolean(extra?.loading),
+      fileName: extra?.fileName || null,
     });
   };
 
@@ -794,31 +792,45 @@ function TransportHrDashboard() {
     const fallbackUrls = resolveMaintenanceImageCandidates(row, type);
     const requestId = Number(row?.id);
     const kind = maintenanceMediaKind(type);
+    const fileName = maintenanceImageBasename(
+      type === 'damage'
+        ? (row?.image || row?.image_url)
+        : type === 'bill'
+          ? (row?.image_2 || row?.image_2_url)
+          : (row?.payment_image || row?.payment_image_url)
+    );
     if (!Number.isFinite(requestId) || requestId <= 0) {
-      openImagePreview(fallbackUrls, title);
+      openImagePreview(fallbackUrls, title, { fileName });
       return;
     }
 
-    openImagePreview(fallbackUrls, title, { loading: true });
-    const apiBase = String(getNodeBackendUrl() || '').replace(/\/+$/, '');
-    const mediaUrl = `${apiBase}/api/vehicle-app/admin/maintenance-requests/${requestId}/media/${kind}`;
-    try {
-      const token = getToken();
-      const res = await fetch(mediaUrl, {
-        method: 'GET',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error(`media ${res.status}`);
-      const contentType = String(res.headers.get('content-type') || '');
-      if (contentType.includes('application/json')) throw new Error('media json');
-      const blob = await res.blob();
-      if (!blob || blob.size < 32) throw new Error('empty media');
-      const objectUrl = URL.createObjectURL(blob);
-      openImagePreview(fallbackUrls, title, { objectUrl, loading: false });
-    } catch (_) {
-      openImagePreview(fallbackUrls, title, { loading: false });
+    openImagePreview(fallbackUrls, title, { loading: true, fileName });
+    const token = getToken();
+    const bases = getMaintenanceApiBases();
+    for (const base of bases) {
+      const mediaUrl = `${base}/api/vehicle-app/admin/maintenance-requests/${requestId}/media/${kind}`;
+      try {
+        const res = await fetch(mediaUrl, {
+          method: 'GET',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: 'no-store',
+        });
+        if (!res.ok) continue;
+        const contentType = String(res.headers.get('content-type') || '');
+        if (contentType.includes('application/json') || contentType.includes('text/html')) continue;
+        const blob = await res.blob();
+        if (!blob || blob.size < 32) continue;
+        if (!(contentType.startsWith('image/') || contentType.includes('pdf') || contentType.includes('octet-stream'))) {
+          continue;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        openImagePreview(fallbackUrls, title, { objectUrl, loading: false, fileName });
+        return;
+      } catch (_) {
+        // try next API host
+      }
     }
+    openImagePreview(fallbackUrls, title, { loading: false, fileName });
   };
 
   const closeImagePreview = () => {
@@ -828,7 +840,16 @@ function TransportHrDashboard() {
           URL.revokeObjectURL(prev.objectUrl);
         } catch (_) {}
       }
-      return { open: false, title: '', urls: [], index: 0, failed: false, objectUrl: null, loading: false };
+      return {
+        open: false,
+        title: '',
+        urls: [],
+        index: 0,
+        failed: false,
+        objectUrl: null,
+        loading: false,
+        fileName: null,
+      };
     });
   };
   const renderImagePreviewModal = () => (
@@ -872,11 +893,12 @@ function TransportHrDashboard() {
                   alt="preview"
                   style={{ maxWidth: '100%', maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
                   onError={() => {
-                    if (imagePreview.index + 1 < imagePreview.urls.length) {
-                      setImagePreview((prev) => ({ ...prev, index: prev.index + 1, failed: false, loading: false }));
-                    } else {
-                      setImagePreview((prev) => ({ ...prev, failed: true, loading: false }));
-                    }
+                    setImagePreview((prev) => {
+                      if (prev.index + 1 < prev.urls.length) {
+                        return { ...prev, index: prev.index + 1, failed: false, loading: false };
+                      }
+                      return { ...prev, failed: true, loading: false };
+                    });
                   }}
                   onLoad={() => setImagePreview((prev) => ({ ...prev, failed: false, loading: false }))}
                 />
@@ -884,8 +906,11 @@ function TransportHrDashboard() {
             })()}
             {imagePreview.failed ? (
               <p style={{ marginTop: 10, color: '#b91c1c', fontWeight: 600 }}>
-                Image not found. If it was uploaded from the transport app, confirm the same API
-                environment (dev/prod) is used and the file exists under uploads/maintenance_requests.
+                Image not found
+                {imagePreview.fileName ? ` (${imagePreview.fileName})` : ''}.
+                {' '}Tried authenticated media and static folders on both API environments.
+                Confirm the transport app uploaded to the same environment and the file exists under
+                uploads/maintenance_requests (or uploads/vehicle_day).
               </p>
             ) : null}
           </div>

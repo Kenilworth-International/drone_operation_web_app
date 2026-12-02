@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { toast } from 'react-toastify';
 import '../../../styles/finance.css';
@@ -14,7 +15,7 @@ import * as XLSX from "xlsx";
 import { jsPDF } from "jspdf";
 import autoTable from 'jspdf-autotable';
 import { Bars } from "react-loader-spinner";
-import { FiRefreshCw, FiDownload, FiPrinter, FiFileText } from "react-icons/fi";
+import { FiRefreshCw, FiDownload, FiPrinter, FiFileText, FiSend, FiX } from "react-icons/fi";
 import CreatePlantationInvoiceModal from './CreatePlantationInvoiceModal';
 import PlantationInvoicePrint from './PlantationInvoicePrint';
 import EstateStatementPrint from './EstateStatementPrint';
@@ -29,13 +30,21 @@ import {
     useGetPlantationFinalInvoiceDraftMutation,
     useGetInvoiceOrganizationsQuery,
     useGetInvoiceTaxTypesQuery,
+    useGetPlantationInvoiceEmailRecipientsMutation,
+    useSendWorkSummaryEmailMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
+import { useListSystemMailTemplatesQuery } from '../../../api/services NodeJs/systemMailApi';
 import { mergeDraftWithWorkSummaryLines } from './plantationInvoiceLineItems';
 import {
     BASE_FUEL_PRICE,
     FUEL_LITERS_PER_HA,
     applyFuelSurchargeToDraft,
 } from './plantationInvoiceFuelSurcharge';
+
+const renderMailTemplate = (templateStr, vars = {}) =>
+    String(templateStr || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) =>
+        vars[key] == null ? '' : String(vars[key])
+    );
 
 /** Same 2dp rounding as the table; avoids false "issue" rows when floats differ only below display precision. */
 const hasFinanceExtentIssue = (row) => {
@@ -89,8 +98,10 @@ const extractListData = (payload) => {
     return [];
 };
 
-const currentMonthValue = () => {
+const monthValueWithOffset = (offset = 0) => {
     const t = new Date();
+    t.setDate(1);
+    t.setMonth(t.getMonth() + Number(offset || 0));
     return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
 };
 
@@ -103,7 +114,13 @@ const monthToRange = (monthValue) => {
     };
 };
 
-const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
+const EstateSprayedAreaReport = ({
+    onInvoicePreview,
+    mode = 'work-summary',
+    monthOffset = -1,
+    defaultSendEmail = false,
+}) => {
+    const allowInvoiceCreate = mode === 'settlement';
     const [triggerFieldWiseFinanceReport] = useLazyGetFieldWiseFinanceReportQuery();
     const [triggerPlantationsList] = useLazyGetPlantationsListQuery();
     const [triggerEstatesList] = useLazyGetEstatesListQuery();
@@ -111,7 +128,7 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
     const [selectedPlantation, setSelectedPlantation] = useState(null);
     const [estates, setEstates] = useState([]);
     const [selectedEstates, setSelectedEstates] = useState([]);
-    const [selectedMonth, setSelectedMonth] = useState(currentMonthValue);
+    const [selectedMonth, setSelectedMonth] = useState(() => monthValueWithOffset(monthOffset));
     const shellPeriod = useReportsPeriod();
     useEffect(() => {
         if (!shellPeriod?.startYmd) return;
@@ -142,8 +159,18 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
     const [estateStatement, setEstateStatement] = useState(null);
     const [estateStatementLoading, setEstateStatementLoading] = useState(false);
     const [fetchFinalDraft] = useGetPlantationFinalInvoiceDraftMutation();
+    const [fetchEmailRecipients] = useGetPlantationInvoiceEmailRecipientsMutation();
+    const [sendWorkSummaryEmail] = useSendWorkSummaryEmailMutation();
     const { data: invoiceOrganizations = [] } = useGetInvoiceOrganizationsQuery();
     const { data: invoiceTaxTypes = [] } = useGetInvoiceTaxTypesQuery();
+    const [creatingWs, setCreatingWs] = useState(false);
+    const [creatingAndEmailingWs, setCreatingAndEmailingWs] = useState(false);
+    const [emailConfirmOpen, setEmailConfirmOpen] = useState(false);
+    const [emailConfirmPreview, setEmailConfirmPreview] = useState(null);
+    const [emailConfirmLoading, setEmailConfirmLoading] = useState(false);
+    const { data: mailTemplates = [] } = useListSystemMailTemplatesQuery(undefined, {
+        skip: allowInvoiceCreate,
+    });
     const monthInputRef = useRef(null);
 
     const openMonthPicker = () => {
@@ -737,10 +764,11 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
         XLSX.writeFile(wb, `Finance_Report_${excelEstateNames}_${selectedMonth}_${selectedMissionType}.xlsx`);
     };
 
-    const exportPdf = async () => {
+    const buildAndSaveWorkSummary = async ({ download = true } = {}) => {
         const filteredData = getFilteredRows();
-
-        if (filteredData.length === 0) return;
+        if (filteredData.length === 0) {
+            throw new Error('No work summary rows');
+        }
 
         const selectedPlantationData = (Array.isArray(plantations) ? plantations : []).find(
             (p) => p.id === selectedPlantation
@@ -752,45 +780,223 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
             .join(', ');
 
         let savedPdfId = null;
+        let documentId = null;
         const ctx = getBillingContext();
         if (ctx) {
-            try {
-                await persistBillingDraft(filteredData);
-                const docMeta = await createPdfDocument({
-                    ...ctx,
-                    plantation_name: plantation,
-                    estate_names: selectedEstateNames,
-                    pdf_lines: buildPdfSnapshotLines(filteredData),
-                }).unwrap();
-                savedPdfId = docMeta?.pdf_id ?? null;
-                if (savedPdfId) {
-                    toast.info(formatWorkSummaryTitle(periodStart, savedPdfId));
-                }
-            } catch (e) {
-                toast.warn('PDF will download, but billing history was not saved');
-                console.error(e);
-            }
+            await persistBillingDraft(filteredData);
+            const docMeta = await createPdfDocument({
+                ...ctx,
+                plantation_name: plantation,
+                estate_names: selectedEstateNames,
+                pdf_lines: buildPdfSnapshotLines(filteredData),
+            }).unwrap();
+            savedPdfId = docMeta?.pdf_id ?? null;
+            documentId = docMeta?.document_id ?? docMeta?.pdf_id ?? docMeta?.id ?? null;
         }
 
-        const doc = buildWorkSummaryPdfDocument({
-            plantation,
-            estateNames: selectedEstateNames,
-            periodStart,
-            rows: filteredData,
-            pdfId: savedPdfId,
-        });
+        if (download) {
+            const doc = buildWorkSummaryPdfDocument({
+                plantation,
+                estateNames: selectedEstateNames,
+                periodStart,
+                rows: filteredData,
+                pdfId: savedPdfId,
+            });
+            const pdfEstateNames = (Array.isArray(estates) ? estates : [])
+                .filter((e) => selectedEstates.includes(e.id))
+                .map((e) => e.estate.replace(/\s+/g, '_'))
+                .join('_') || 'All_Estates';
+            const fallbackName = `Finance_Report_${pdfEstateNames}_${selectedMonth}_${selectedMissionType}.pdf`;
+            doc.save(savedPdfId ? getWorkSummaryPdfFileName(savedPdfId) : fallbackName);
+        }
 
-        const formatDateForPdf = (date) => {
-            if (!date) return '';
-            const d = new Date(date);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        };
-        const pdfEstateNames = (Array.isArray(estates) ? estates : [])
-            .filter((e) => selectedEstates.includes(e.id))
-            .map((e) => e.estate.replace(/\s+/g, '_'))
-            .join('_') || 'All_Estates';
-        const fallbackName = `Finance_Report_${pdfEstateNames}_${selectedMonth}_${selectedMissionType}.pdf`;
-        doc.save(savedPdfId ? getWorkSummaryPdfFileName(savedPdfId) : fallbackName);
+        return { savedPdfId, documentId, plantation, selectedEstateNames };
+    };
+
+    const createWorkSummary = async () => {
+        if (hasIssues || creatingWs || creatingAndEmailingWs) return;
+        flushSync(() => setCreatingWs(true));
+        try {
+            const result = await buildAndSaveWorkSummary({ download: true });
+            if (result?.savedPdfId) {
+                toast.success(formatWorkSummaryTitle(periodStart, result.savedPdfId));
+            } else {
+                toast.success('Work summary created');
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error(e?.data?.message || e?.message || 'Failed to create work summary');
+        } finally {
+            setCreatingWs(false);
+        }
+    };
+
+    const openCreateAndEmailConfirm = async () => {
+        if (hasIssues || creatingWs || creatingAndEmailingWs || emailConfirmLoading) return;
+        if (!selectedPlantation || !selectedEstates.length) {
+            toast.error('Select plantation and estates');
+            return;
+        }
+        flushSync(() => setEmailConfirmLoading(true));
+        try {
+            const plantationName =
+                (Array.isArray(plantations) ? plantations : []).find(
+                    (p) => p.id === selectedPlantation
+                )?.plantation || 'Plantation';
+            const estateNames = (Array.isArray(estates) ? estates : [])
+                .filter((e) => selectedEstates.includes(e.id))
+                .map((e) => e.estate);
+            const periodLabel = formatWorkSummaryTitle(periodStart).replace(
+                /\s*Work Summary.*$/i,
+                ''
+            );
+
+            const recipients = await fetchEmailRecipients({
+                plantationId: Number(selectedPlantation),
+                estateIds: selectedEstates,
+            }).unwrap();
+
+            const plantationContacts = (recipients?.plantationContacts || []).filter(
+                (c) => c.billEnabled && c.email
+            );
+            const estateGroups = (recipients?.estates || [])
+                .map((est) => ({
+                    ...est,
+                    contacts: (est.contacts || []).filter((c) => c.billEnabled && c.email),
+                }))
+                .filter((est) => est.contacts.length > 0);
+
+            const findTpl = (code) =>
+                (Array.isArray(mailTemplates) ? mailTemplates : []).find(
+                    (t) => String(t.code) === code && t.activated !== false
+                );
+
+            const plantationTpl = findTpl('plantation_work_summary');
+            const estateTpl = findTpl('plantation_estate_statement');
+            const sampleEstate = estateNames[0] || 'Estate';
+            const plantationVars = {
+                greeting_name: plantationContacts[0]?.fullName || 'Sir/Madam',
+                plantation_name: plantationName,
+                period_label: periodLabel,
+                invoice_no: 'WS preview',
+            };
+            const estateVars = {
+                greeting_name: estateGroups[0]?.contacts?.[0]?.fullName || 'Sir/Madam',
+                plantation_name: plantationName,
+                estate_name: estateGroups[0]?.estateName || sampleEstate,
+                period_label: periodLabel,
+                invoice_no: 'WS preview',
+            };
+
+            setEmailConfirmPreview({
+                plantationName,
+                estateNames,
+                periodLabel,
+                plantationContacts,
+                estateGroups,
+                plantationSubject: plantationTpl
+                    ? renderMailTemplate(plantationTpl.subjectTemplate, plantationVars)
+                    : `Work summary — ${plantationName} (${periodLabel})`,
+                plantationHtml: plantationTpl
+                    ? renderMailTemplate(plantationTpl.bodyHtmlTemplate, plantationVars)
+                    : `<p>Dear ${plantationVars.greeting_name},</p><p>Please find attached the work summary for <strong>${plantationName}</strong> covering ${periodLabel}.</p>`,
+                estateSubject: estateTpl
+                    ? renderMailTemplate(estateTpl.subjectTemplate, estateVars)
+                    : `Estate statement — ${estateVars.estate_name} / ${plantationName} (${periodLabel})`,
+                estateHtml: estateTpl
+                    ? renderMailTemplate(estateTpl.bodyHtmlTemplate, estateVars)
+                    : `<p>Dear ${estateVars.greeting_name},</p><p>Please find attached the work summary for <strong>${estateVars.estate_name}</strong>.</p>`,
+                plantationTemplateName: plantationTpl?.name || 'Plantation work summary',
+                estateTemplateName: estateTpl?.name || 'Estate statement',
+            });
+            setEmailConfirmOpen(true);
+        } catch (e) {
+            console.error(e);
+            toast.error(e?.data?.message || e?.message || 'Could not prepare email preview');
+        } finally {
+            setEmailConfirmLoading(false);
+        }
+    };
+
+    const createAndEmailWorkSummary = async () => {
+        if (hasIssues || creatingWs || creatingAndEmailingWs) return;
+        flushSync(() => {
+            setCreatingAndEmailingWs(true);
+            setEmailConfirmOpen(false);
+        });
+        try {
+            if (!selectedPlantation || !selectedEstates.length) {
+                toast.error('Select plantation and estates');
+                return;
+            }
+            const created = await buildAndSaveWorkSummary({ download: true });
+            const pdfDocumentId = created?.documentId;
+            if (!pdfDocumentId) {
+                toast.error('Work summary document was not saved — cannot email');
+                return;
+            }
+            if (created?.savedPdfId) {
+                toast.info(formatWorkSummaryTitle(periodStart, created.savedPdfId));
+            }
+
+            const recipients = await fetchEmailRecipients({
+                plantationId: Number(selectedPlantation),
+                estateIds: selectedEstates,
+            }).unwrap();
+
+            const plantationContactIds = (recipients?.plantationContacts || [])
+                .filter((c) => c.billEnabled)
+                .map((c) => c.id);
+            const estateContactIds = {};
+            (recipients?.estates || []).forEach((est) => {
+                estateContactIds[est.estateId] = (est.contacts || [])
+                    .filter((c) => c.billEnabled)
+                    .map((c) => c.id);
+            });
+
+            const result = await sendWorkSummaryEmail({
+                pdfDocumentId,
+                estateIds: selectedEstates,
+                plantationContactIds,
+                estateContactIds,
+                sendPlantation: true,
+                sendEstates: true,
+            }).unwrap();
+
+            if (result?.skipped) {
+                toast.warn(result.warning || 'Work summary email skipped');
+            } else if (result?.failed > 0) {
+                toast.warn(
+                    `Created & emailed ${result.sent || 0}; ${result.failed} failed — retry from Emails tab`
+                );
+            } else {
+                toast.success(
+                    `Created & emailed ${result?.sent || 0} recipient(s) (plantation: 1 PDF; estates separate)`
+                );
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error(e?.data?.message || e?.message || 'Failed to create & email work summary');
+        } finally {
+            setCreatingAndEmailingWs(false);
+            setEmailConfirmPreview(null);
+        }
+    };
+
+    /** Settlement tab: download-only PDF (legacy toolbar). */
+    const exportPdf = async () => {
+        flushSync(() => setCreatingWs(true));
+        try {
+            const result = await buildAndSaveWorkSummary({ download: true });
+            if (result?.savedPdfId) {
+                toast.info(formatWorkSummaryTitle(periodStart, result.savedPdfId));
+            }
+        } catch (e) {
+            console.error(e);
+            toast.warn(e?.message || 'PDF download failed');
+        } finally {
+            setCreatingWs(false);
+        }
     };
 
     const exportIssuesPdf = () => {
@@ -974,6 +1180,18 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
 
     return (
         <div className="finance finance-work-summary">
+            {allowInvoiceCreate ? (
+                <p className="invoice-workspace__guide">
+                    Create the prior-month settlement invoice or credit note here. Email plan +
+                    settlement together from Invoice → Send email. Work summaries are emailed from
+                    the Work Summary tab.
+                </p>
+            ) : (
+                <p className="invoice-workspace__guide">
+                    Export or email work summaries for the selected month. Plantation receives one
+                    combined PDF; each estate is emailed separately.
+                </p>
+            )}
             <div className="top-finance-part-work-summary">
                 <div className="finance-filters-row-work-summary">
                     <div className="finance-toolbar-filters-work-summary">
@@ -1027,17 +1245,74 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
                                     Excel
                                 </button>
                             )}
-                            {filteredRows.length > 0 && (
+                            {!allowInvoiceCreate && filteredRows.length > 0 ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="finance-btn-ws-create-work-summary"
+                                        onClick={() => void createWorkSummary()}
+                                        disabled={
+                                            filteredRows.length === 0 ||
+                                            hasIssues ||
+                                            creatingWs ||
+                                            creatingAndEmailingWs
+                                        }
+                                        title={
+                                            hasIssues
+                                                ? 'Cannot create while there are issue rows'
+                                                : 'Create and download work summary PDF'
+                                        }
+                                    >
+                                        <FiPrinter aria-hidden />
+                                        {creatingWs ? 'Creating…' : 'Create work summary'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="finance-btn-ws-create-email-work-summary"
+                                        onClick={() => void openCreateAndEmailConfirm()}
+                                        disabled={
+                                            filteredRows.length === 0 ||
+                                            hasIssues ||
+                                            creatingWs ||
+                                            creatingAndEmailingWs ||
+                                            emailConfirmLoading
+                                        }
+                                        title={
+                                            hasIssues
+                                                ? 'Cannot email while there are issue rows'
+                                                : 'Review email template, then create PDF and send'
+                                        }
+                                    >
+                                        <FiSend aria-hidden />
+                                        {emailConfirmLoading
+                                            ? 'Preparing…'
+                                            : creatingAndEmailingWs
+                                              ? 'Creating & emailing…'
+                                              : 'Create & email'}
+                                    </button>
+                                </>
+                            ) : null}
+                            {allowInvoiceCreate && filteredRows.length > 0 ? (
                                 <button
-                                    onClick={hasIssues ? undefined : exportPdf}
-                                    disabled={filteredRows.length === 0 || hasIssues}
-                                    className="flex items-center bg-red-600 text-white"
-                                    title={hasIssues ? 'Cannot download work summary while there are issue rows' : formatWorkSummaryTitle(periodStart)}
+                                    type="button"
+                                    className="finance-btn-ws-create-work-summary"
+                                    onClick={hasIssues ? undefined : () => void exportPdf()}
+                                    disabled={
+                                        filteredRows.length === 0 ||
+                                        hasIssues ||
+                                        creatingWs ||
+                                        creatingAndEmailingWs
+                                    }
+                                    title={
+                                        hasIssues
+                                            ? 'Cannot download work summary while there are issue rows'
+                                            : formatWorkSummaryTitle(periodStart)
+                                    }
                                 >
-                                    <FiPrinter />
-                                    Work Summary
+                                    <FiPrinter aria-hidden />
+                                    {creatingWs ? 'Creating…' : 'Work Summary'}
                                 </button>
-                            )}
+                            ) : null}
                             {filteredRows.length > 0 && hasIssues && (
                                 <button
                                     onClick={exportIssuesPdf}
@@ -1048,7 +1323,7 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
                                     Issues PDF
                                 </button>
                             )}
-                            {canCreateInvoice && (
+                            {allowInvoiceCreate && canCreateInvoice && (
                                 <>
                                     <button
                                         type="button"
@@ -1320,6 +1595,7 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
                 />
             ) : null}
 
+            {allowInvoiceCreate ? (
             <CreatePlantationInvoiceModal
                 open={showInvoiceModal}
                 onClose={() => setShowInvoiceModal(false)}
@@ -1340,13 +1616,164 @@ const EstateSprayedAreaReport = ({ onInvoicePreview }) => {
                 startDate={formatDateParam(periodStart)}
                 endDate={formatDateParam(periodEnd)}
                 missionFilter={selectedMissionType}
+                defaultSendEmail={defaultSendEmail}
             />
+            ) : null}
 
             {estateStatement ? (
                 <EstateStatementPrint
                     statement={estateStatement}
                     onClose={() => setEstateStatement(null)}
                 />
+            ) : null}
+
+            {emailConfirmOpen && emailConfirmPreview ? (
+                <div
+                    className="ws-email-confirm-overlay"
+                    role="presentation"
+                    onClick={() => {
+                        if (!creatingAndEmailingWs) {
+                            setEmailConfirmOpen(false);
+                            setEmailConfirmPreview(null);
+                        }
+                    }}
+                >
+                    <div
+                        className="ws-email-confirm-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="ws-email-confirm-title"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <header className="ws-email-confirm-header">
+                            <div>
+                                <h2 id="ws-email-confirm-title">Confirm create &amp; email</h2>
+                                <p>
+                                    {emailConfirmPreview.plantationName} ·{' '}
+                                    {emailConfirmPreview.periodLabel}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className="ws-email-confirm-close"
+                                aria-label="Close"
+                                disabled={creatingAndEmailingWs}
+                                onClick={() => {
+                                    setEmailConfirmOpen(false);
+                                    setEmailConfirmPreview(null);
+                                }}
+                            >
+                                <FiX aria-hidden />
+                            </button>
+                        </header>
+
+                        <div className="ws-email-confirm-body">
+                            <p className="ws-email-confirm-summary">
+                                Creates the work summary PDF, then emails{' '}
+                                <strong>
+                                    {emailConfirmPreview.plantationContacts.length}
+                                </strong>{' '}
+                                plantation contact(s) with <strong>1 combined PDF</strong>, and{' '}
+                                <strong>{emailConfirmPreview.estateGroups.length}</strong> estate
+                                group(s) separately.
+                            </p>
+
+                            <section className="ws-email-confirm-section">
+                                <h3>
+                                    Plantation email
+                                    <small>{emailConfirmPreview.plantationTemplateName}</small>
+                                </h3>
+                                <div className="ws-email-confirm-meta">
+                                    <span>To</span>
+                                    <div>
+                                        {emailConfirmPreview.plantationContacts.length
+                                            ? emailConfirmPreview.plantationContacts
+                                                  .map((c) => c.email)
+                                                  .join(', ')
+                                            : 'No bill-enabled plantation contacts'}
+                                    </div>
+                                </div>
+                                <div className="ws-email-confirm-meta">
+                                    <span>Subject</span>
+                                    <div>{emailConfirmPreview.plantationSubject}</div>
+                                </div>
+                                <div
+                                    className="ws-email-confirm-html"
+                                    dangerouslySetInnerHTML={{
+                                        __html: emailConfirmPreview.plantationHtml,
+                                    }}
+                                />
+                                <p className="ws-email-confirm-attach">
+                                    Attachment: 1 × Finance_WorkSummary (all selected estates)
+                                </p>
+                            </section>
+
+                            <section className="ws-email-confirm-section">
+                                <h3>
+                                    Estate emails
+                                    <small>{emailConfirmPreview.estateTemplateName}</small>
+                                </h3>
+                                <div className="ws-email-confirm-meta">
+                                    <span>To</span>
+                                    <div>
+                                        {emailConfirmPreview.estateGroups.length
+                                            ? emailConfirmPreview.estateGroups
+                                                  .map(
+                                                      (g) =>
+                                                          `${g.estateName} (${g.contacts
+                                                              .map((c) => c.email)
+                                                              .join(', ')})`
+                                                  )
+                                                  .join(' · ')
+                                            : 'No bill-enabled estate contacts'}
+                                    </div>
+                                </div>
+                                <div className="ws-email-confirm-meta">
+                                    <span>Subject (sample)</span>
+                                    <div>{emailConfirmPreview.estateSubject}</div>
+                                </div>
+                                <div
+                                    className="ws-email-confirm-html"
+                                    dangerouslySetInnerHTML={{
+                                        __html: emailConfirmPreview.estateHtml,
+                                    }}
+                                />
+                                <p className="ws-email-confirm-attach">
+                                    Each estate gets its own work summary PDF for that estate only
+                                </p>
+                            </section>
+                        </div>
+
+                        <footer className="ws-email-confirm-footer">
+                            <button
+                                type="button"
+                                className="plantation-invoice-btn plantation-invoice-btn-secondary"
+                                disabled={creatingAndEmailingWs}
+                                onClick={() => {
+                                    setEmailConfirmOpen(false);
+                                    setEmailConfirmPreview(null);
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="plantation-invoice-btn plantation-invoice-btn-primary"
+                                disabled={
+                                    creatingAndEmailingWs ||
+                                    (!emailConfirmPreview.plantationContacts.length &&
+                                        !emailConfirmPreview.estateGroups.length)
+                                }
+                                onClick={() => void createAndEmailWorkSummary()}
+                            >
+                                <FiSend aria-hidden />{' '}
+                                {creatingAndEmailingWs
+                                    ? 'Creating & emailing…'
+                                    : 'Confirm create & email'}
+                            </button>
+                        </footer>
+                    </div>
+                </div>
             ) : null}
         </div>
     );

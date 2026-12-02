@@ -41,11 +41,55 @@ const extractListData = (payload) => {
 
 const attachLabel = (a) => a?.filename || a?.kind || 'PDF';
 
+/** Map raw SMTP/OpenSSL dumps to short table copy (old logs still readable). */
+const formatEmailErrorDisplay = (raw) => {
+  const text = String(raw || '').trim();
+  if (!text) return { short: '', full: '' };
+  const lower = text.toLowerCase();
+  if (
+    lower.includes('wrong version number') ||
+    lower.includes('0a00010b') ||
+    lower.includes('ssl routines') ||
+    (lower.includes('tls') && lower.includes('handshake'))
+  ) {
+    return {
+      short: 'TLS/SSL handshake failed — check SMTP port & Secure in ICT Mail Settings',
+      full: text,
+    };
+  }
+  if (lower.includes('authentication failed') || lower.includes('eauth') || lower.includes('535')) {
+    return {
+      short: 'SMTP authentication failed — check mailbox user/password',
+      full: text,
+    };
+  }
+  if (
+    lower.includes('econnrefused') ||
+    lower.includes('enotfound') ||
+    lower.includes('cannot reach smtp')
+  ) {
+    return {
+      short: 'Cannot reach SMTP host — check host/port/firewall',
+      full: text,
+    };
+  }
+  if (lower.includes('etimedout') || lower.includes('timeout')) {
+    return {
+      short: 'SMTP connection timed out',
+      full: text,
+    };
+  }
+  // Already-friendly backend messages often use " — " between title and hint.
+  const short = text.length > 120 ? `${text.slice(0, 117)}…` : text;
+  return { short, full: text };
+};
+
 const TYPE_LABELS = {
-  pre: 'Pre',
-  post: 'Final',
-  final: 'Final',
+  pre: 'Plan',
+  post: 'Settlement',
+  final: 'Settlement',
   credit_note: 'Credit note',
+  work_summary: 'Work summary',
 };
 
 const STATUS_LABELS = {
@@ -260,14 +304,19 @@ export default function PlantationInvoiceEmailHistory() {
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td className="inv-email-status-cell">
                       <span className={`inv-email-status inv-email-status--${row.status}`}>
                         {STATUS_LABELS[row.status] || row.status}
                       </span>
                       {row.errorMessage ? (
-                        <small className="inv-email-error" title={row.errorMessage}>
-                          {row.errorMessage}
-                        </small>
+                        (() => {
+                          const err = formatEmailErrorDisplay(row.errorMessage);
+                          return (
+                            <small className="inv-email-error" title={err.full}>
+                              {err.short}
+                            </small>
+                          );
+                        })()
                       ) : null}
                     </td>
                     <td>{row.actionByName || '-'}</td>

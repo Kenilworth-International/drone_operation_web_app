@@ -194,21 +194,24 @@ export function buildWorkSummaryPdfDocument({
   const totalBilling = billable.reduce((s, r) => s + Number(r.billingHa || 0), 0);
   tableData.push(['Total', '', format2(totalFieldHa), format2(totalCompleted), '', format2(totalBilling), '']);
 
+  // A4 content width with 15mm side margins = pageWidth - 30 (~180). Keep columns ≤ that.
+  const tableWidth = pageWidth - marginX * 2;
   autoTable(doc, {
     head: [['Plan / Date', 'Field Name', 'Field(Ha)', 'Completed(Ha)', 'Covered %', 'Billing(Ha)', 'Reason']],
     body: tableData,
     startY: currentY + 5,
-    margin: { top: 20, bottom: 50 },
+    margin: { top: 20, left: marginX, right: marginX, bottom: 50 },
+    tableWidth,
     theme: 'grid',
-    styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+    styles: { fontSize: 8, cellPadding: 1.5, overflow: 'linebreak' },
     columnStyles: {
-      0: { cellWidth: 28 },
-      1: { cellWidth: 24 },
-      2: { cellWidth: 16, halign: 'right' },
-      3: { cellWidth: 20, halign: 'right' },
-      4: { cellWidth: 16, halign: 'right' },
-      5: { cellWidth: 16, halign: 'right' },
-      6: { cellWidth: 66 },
+      0: { cellWidth: 26 },
+      1: { cellWidth: 22 },
+      2: { cellWidth: 15, halign: 'right' },
+      3: { cellWidth: 18, halign: 'right' },
+      4: { cellWidth: 15, halign: 'right' },
+      5: { cellWidth: 15, halign: 'right' },
+      6: { cellWidth: tableWidth - (26 + 22 + 15 + 18 + 15 + 15) },
     },
     headStyles: {
       fillColor: [0, 75, 113],

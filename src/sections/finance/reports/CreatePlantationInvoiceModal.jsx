@@ -98,6 +98,7 @@ export default function CreatePlantationInvoiceModal({
   haPerPlan = 15,
   onHaPerPlanChange,
   linkedPreInvoiceId = null,
+  defaultSendEmail = false,
 }) {
   const { data: organizations = [] } = useGetInvoiceOrganizationsQuery(undefined, { skip: !open });
   const { data: taxTypes = [] } = useGetInvoiceTaxTypesQuery(undefined, { skip: !open });
@@ -133,7 +134,7 @@ export default function CreatePlantationInvoiceModal({
   const [spreadRateInput, setSpreadRateInput] = useState('');
   const [scoutRateInput, setScoutRateInput] = useState('');
   const [manualPriorCredit, setManualPriorCredit] = useState('');
-  const [sendEmail, setSendEmail] = useState(true);
+  const [sendEmail, setSendEmail] = useState(Boolean(defaultSendEmail));
   const [emailRecipients, setEmailRecipients] = useState(null);
   const [selectedPlantationContactIds, setSelectedPlantationContactIds] = useState([]);
   const [selectedEstateContactIds, setSelectedEstateContactIds] = useState({});
@@ -205,7 +206,7 @@ export default function CreatePlantationInvoiceModal({
       setSpreadRateInput('');
       setScoutRateInput('');
       setManualPriorCredit('');
-      setSendEmail(true);
+      setSendEmail(Boolean(defaultSendEmail));
       setEmailRecipients(null);
       setSelectedPlantationContactIds([]);
       setSelectedEstateContactIds({});

@@ -23,8 +23,10 @@ const extractListData = (payload) => {
   return [];
 };
 
-const currentMonthValue = () => {
+const monthValueWithOffset = (offset = 0) => {
   const t = new Date();
+  t.setDate(1);
+  t.setMonth(t.getMonth() + Number(offset || 0));
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
 };
 
@@ -42,7 +44,12 @@ const monthToRange = (monthValue) => {
 const formatMoney = (n) =>
   Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function PreInvoiceCreate({ onInvoicePreview }) {
+export default function PreInvoiceCreate({
+  onInvoicePreview,
+  defaultSendEmail = false,
+  monthOffset = 1,
+  guideText = null,
+}) {
   const [triggerPlantationsList] = useLazyGetPlantationsListQuery();
   const [triggerEstatesList] = useLazyGetEstatesListQuery();
   const [fetchPreDraft, { isLoading: draftLoading }] = useGetPlantationPreInvoiceDraftMutation();
@@ -51,7 +58,7 @@ export default function PreInvoiceCreate({ onInvoicePreview }) {
   const [selectedPlantation, setSelectedPlantation] = useState('');
   const [estates, setEstates] = useState([]);
   const [selectedEstates, setSelectedEstates] = useState([]);
-  const [selectedMonth, setSelectedMonth] = useState(currentMonthValue);
+  const [selectedMonth, setSelectedMonth] = useState(() => monthValueWithOffset(monthOffset));
   const [haPerPlan, setHaPerPlan] = useState(String(DEFAULT_HA_PER_PLAN));
   const [previewDraft, setPreviewDraft] = useState(null);
   const [showModal, setShowModal] = useState(false);
@@ -146,11 +153,12 @@ export default function PreInvoiceCreate({ onInvoicePreview }) {
 
   return (
     <div className="inv-flow-page pre-invoice-create">
+      {guideText ? <p className="invoice-workspace__guide">{guideText}</p> : null}
       <div className="inv-panel inv-panel-pad" style={{ marginBottom: 16 }}>
         <div className="inv-toolbar">
           <div className="inv-toolbar-fields">
             <div className="inv-field">
-              <label htmlFor="pre-inv-month">Billing month</label>
+              <label htmlFor="pre-inv-month">Plan month (M+1)</label>
               <input
                 id="pre-inv-month"
                 type="month"
@@ -212,7 +220,7 @@ export default function PreInvoiceCreate({ onInvoicePreview }) {
                 onClick={() => setShowModal(true)}
               >
                 <FiSend />
-                Review &amp; send
+                Create plan invoice
               </button>
             ) : null}
           </div>
@@ -376,6 +384,7 @@ export default function PreInvoiceCreate({ onInvoicePreview }) {
         estateIds={selectedEstates}
         startDate={periodStart}
         endDate={periodEnd}
+        defaultSendEmail={defaultSendEmail}
       />
     </div>
   );

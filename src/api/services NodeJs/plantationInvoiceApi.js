@@ -278,6 +278,38 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['PlantationInvoiceEmails'],
     }),
+    sendPairedPlantationInvoiceEmail: builder.mutation({
+      queryFn: async (body) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/plantation-invoices/send-paired-email',
+            method: 'POST',
+            body: body || {},
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoiceEmails'],
+    }),
+    sendWorkSummaryEmail: builder.mutation({
+      queryFn: async (body) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/plantation-invoices/send-work-summary-email',
+            method: 'POST',
+            body: body || {},
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoiceEmails'],
+    }),
     listPlantationInvoiceEmailHistory: builder.query({
       queryFn: async ({ plantationId, status, q, invoiceId, limit = 200, offset = 0 } = {}) => {
         const params = new URLSearchParams();
@@ -339,6 +371,8 @@ export const {
   useVoidPlantationInvoicePaymentMutation,
   useGetPlantationInvoiceEmailRecipientsMutation,
   useSendPlantationInvoiceEmailMutation,
+  useSendPairedPlantationInvoiceEmailMutation,
+  useSendWorkSummaryEmailMutation,
   useListPlantationInvoiceEmailHistoryQuery,
   useRetryPlantationInvoiceEmailMutation,
 } = plantationInvoiceApi;

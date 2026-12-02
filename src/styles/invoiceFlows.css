@@ -42,13 +42,154 @@
 }
 
 /* Pre-invoice tab: fill panel and keep estimate/table scrollable */
-.work-summary-tab-panel > .pre-invoice-create {
+.work-summary-tab-panel > .pre-invoice-create,
+.work-summary-tab-panel > .invoice-workspace {
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.invoice-workspace__subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+
+.invoice-workspace__subtab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--inv-line, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
+  text-align: left;
+}
+
+.invoice-workspace__subtab small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.invoice-workspace__subtab--active {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.invoice-workspace__subtab--active small {
+  color: #3b82f6;
+}
+
+.invoice-workspace__panel {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.invoice-workspace__panel > * {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.invoice-workspace__guide {
+  flex: 0 0 auto;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--inv-muted, #64748b);
+}
+
+.invoice-send-email {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 8px;
+}
+
+.invoice-send-email__filters .inv-toolbar-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.invoice-send-email__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.invoice-send-email__heading {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.invoice-send-email__doc-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invoice-send-email__doc-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.invoice-send-email__doc-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.invoice-send-email__doc-list span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.invoice-send-email__doc-list small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.invoice-send-email__skip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.invoice-send-email__recipients .plantation-invoice-btn-primary {
+  margin-top: 12px;
 }
 
 .work-summary-tab-panel > .pre-invoice-create > .inv-panel {
@@ -2029,15 +2170,25 @@
   color: #475569;
 }
 
+.inv-email-status-cell {
+  min-width: 160px;
+  max-width: 280px;
+  vertical-align: top;
+}
+
 .inv-email-error {
-  display: block;
   margin-top: 4px;
   font-size: 11px;
+  line-height: 1.35;
   color: #b91c1c;
-  max-width: 240px;
+  max-width: 260px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: break-word;
+  cursor: help;
 }
 
 .inv-email-row--failed td {

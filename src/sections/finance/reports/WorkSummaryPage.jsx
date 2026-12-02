@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import EstateSprayedAreaReport from './EstateSprayedAreaReport';
-import PreInvoiceCreate from './PreInvoiceCreate';
+import InvoiceWorkspace from './InvoiceWorkspace';
 import PlantationInvoiceHistory from './PlantationInvoiceHistory';
 import WorkSummaryPdfHistory from './WorkSummaryPdfHistory';
 import PlantationInvoiceEmailHistory from './PlantationInvoiceEmailHistory';
@@ -12,16 +12,16 @@ import '../../../styles/invoiceFlows.css';
 
 const TABS = [
   {
-    id: 'pre',
+    id: 'invoice',
     step: '1',
-    label: 'Pre-invoice',
-    hint: 'Start of month',
+    label: 'Invoice',
+    hint: 'Plan + settlement',
   },
   {
-    id: 'final',
+    id: 'work-summary',
     step: '2',
-    label: 'Final invoice',
-    hint: 'End of month',
+    label: 'Work Summary',
+    hint: 'Export & email',
   },
   {
     id: 'payments',
@@ -44,7 +44,9 @@ const TABS = [
 ];
 
 const LEGACY_TAB_MAP = {
-  create: 'final',
+  pre: 'invoice',
+  final: 'work-summary',
+  create: 'work-summary',
   history: 'payments',
   'pdf-history': 'work-summary-history',
 };
@@ -56,14 +58,16 @@ export default function WorkSummaryPage() {
 
   const rawTab = searchParams.get('tab');
   const mapped = LEGACY_TAB_MAP[rawTab] || rawTab;
-  const activeTab = TABS.some((t) => t.id === mapped) ? mapped : 'final';
+  const activeTab = TABS.some((t) => t.id === mapped) ? mapped : 'invoice';
 
   const setTab = (tabId) => {
     const next = new URLSearchParams(searchParams);
-    if (tabId === 'final') {
+    if (tabId === 'invoice') {
       next.delete('tab');
+      next.delete('invoiceTab');
     } else {
       next.set('tab', tabId);
+      next.delete('invoiceTab');
     }
     setSearchParams(next, { replace: true });
   };
@@ -90,10 +94,14 @@ export default function WorkSummaryPage() {
       </div>
 
       <div className="work-summary-tab-panel" role="tabpanel">
-        {activeTab === 'pre' ? (
-          <PreInvoiceCreate onInvoicePreview={setPreviewInvoice} />
-        ) : activeTab === 'final' ? (
-          <EstateSprayedAreaReport onInvoicePreview={setPreviewInvoice} />
+        {activeTab === 'invoice' ? (
+          <InvoiceWorkspace onInvoicePreview={setPreviewInvoice} />
+        ) : activeTab === 'work-summary' ? (
+          <EstateSprayedAreaReport
+            onInvoicePreview={setPreviewInvoice}
+            mode="work-summary"
+            monthOffset={-1}
+          />
         ) : activeTab === 'payments' ? (
           <PlantationInvoiceHistory onInvoicePreview={setPreviewInvoice} />
         ) : activeTab === 'work-summary-history' ? (
