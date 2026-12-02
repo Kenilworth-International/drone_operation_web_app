@@ -46,6 +46,16 @@ const renderMailTemplate = (templateStr, vars = {}) =>
         vars[key] == null ? '' : String(vars[key])
     );
 
+const applyMailFooterHtml = (bodyHtml, footerHtml) => {
+    const body = String(bodyHtml || '');
+    const footer = String(footerHtml || '');
+    if (!footer) return body.replace(/\{\{\s*mail_footer_html\s*\}\}/g, '');
+    if (/\{\{\s*mail_footer_html\s*\}\}/.test(body)) {
+        return body.replace(/\{\{\s*mail_footer_html\s*\}\}/g, footer);
+    }
+    return `${body}${footer}`;
+};
+
 /** Same 2dp rounding as the table; avoids false "issue" rows when floats differ only below display precision. */
 const hasFinanceExtentIssue = (row) => {
     if (!row) return false;
@@ -872,42 +882,68 @@ const EstateSprayedAreaReport = ({
                 );
 
             const plantationTpl = findTpl('plantation_work_summary');
-            const estateTpl = findTpl('plantation_estate_statement');
+            const estateTpl =
+                findTpl('plantation_estate_work_summary') ||
+                findTpl('plantation_estate_statement');
             const sampleEstate = estateNames[0] || 'Estate';
+            const periodRange =
+                periodStart && periodEnd
+                    ? `${periodStart.toLocaleDateString('en-CA')} – ${periodEnd.toLocaleDateString('en-CA')}`
+                    : periodLabel;
+            const dueMonth = periodEnd
+                ? new Date(periodEnd.getFullYear(), periodEnd.getMonth() + 1, 15)
+                : null;
+            const discrepancyDueDate = dueMonth
+                ? `15th of ${dueMonth.toLocaleString('en-US', { month: 'long' })} ${dueMonth.getFullYear()}`
+                : 'the 15th of the following month';
             const plantationVars = {
-                greeting_name: plantationContacts[0]?.fullName || 'Sir/Madam',
+                greeting_name: plantationContacts[0]?.fullName || 'Sir / Madam',
                 plantation_name: plantationName,
-                period_label: periodLabel,
+                period_label: periodRange,
                 invoice_no: 'WS preview',
+                discrepancy_due_date: discrepancyDueDate,
             };
             const estateVars = {
-                greeting_name: estateGroups[0]?.contacts?.[0]?.fullName || 'Sir/Madam',
+                greeting_name: 'Sir / Madam',
                 plantation_name: plantationName,
                 estate_name: estateGroups[0]?.estateName || sampleEstate,
-                period_label: periodLabel,
+                period_label: periodRange,
                 invoice_no: 'WS preview',
+                discrepancy_due_date: discrepancyDueDate,
             };
 
             setEmailConfirmPreview({
                 plantationName,
                 estateNames,
-                periodLabel,
+                periodLabel: periodRange,
                 plantationContacts,
                 estateGroups,
                 plantationSubject: plantationTpl
                     ? renderMailTemplate(plantationTpl.subjectTemplate, plantationVars)
-                    : `Work summary — ${plantationName} (${periodLabel})`,
+                    : `Work summary — ${plantationName} (${periodRange})`,
                 plantationHtml: plantationTpl
-                    ? renderMailTemplate(plantationTpl.bodyHtmlTemplate, plantationVars)
-                    : `<p>Dear ${plantationVars.greeting_name},</p><p>Please find attached the work summary for <strong>${plantationName}</strong> covering ${periodLabel}.</p>`,
+                    ? applyMailFooterHtml(
+                          renderMailTemplate(plantationTpl.bodyHtmlTemplate, {
+                              ...plantationVars,
+                              mail_footer_html: '{{mail_footer_html}}',
+                          }),
+                          plantationTpl.footerHtml || ''
+                      )
+                    : `<p>Dear ${plantationVars.greeting_name},</p><p>Please find attached the work summary for <strong>${plantationName}</strong> covering ${periodRange}.</p>`,
                 estateSubject: estateTpl
                     ? renderMailTemplate(estateTpl.subjectTemplate, estateVars)
-                    : `Estate statement — ${estateVars.estate_name} / ${plantationName} (${periodLabel})`,
+                    : `Work summary — ${estateVars.estate_name} / ${plantationName} (${periodRange})`,
                 estateHtml: estateTpl
-                    ? renderMailTemplate(estateTpl.bodyHtmlTemplate, estateVars)
-                    : `<p>Dear ${estateVars.greeting_name},</p><p>Please find attached the work summary for <strong>${estateVars.estate_name}</strong>.</p>`,
+                    ? applyMailFooterHtml(
+                          renderMailTemplate(estateTpl.bodyHtmlTemplate, {
+                              ...estateVars,
+                              mail_footer_html: '{{mail_footer_html}}',
+                          }),
+                          estateTpl.footerHtml || ''
+                      )
+                    : `<p>Dear Sir / Madam,</p><p>Please find attached work summary for the <strong>${estateVars.estate_name}</strong> Estate of <strong>${plantationName}</strong> for the period of <strong>${periodRange}</strong>.</p><p>Kindly make arrangements to inform any discrepancies on or before <strong>${discrepancyDueDate}</strong> for corrections.</p>`,
                 plantationTemplateName: plantationTpl?.name || 'Plantation work summary',
-                estateTemplateName: estateTpl?.name || 'Estate statement',
+                estateTemplateName: estateTpl?.name || 'Estate work summary',
             });
             setEmailConfirmOpen(true);
         } catch (e) {

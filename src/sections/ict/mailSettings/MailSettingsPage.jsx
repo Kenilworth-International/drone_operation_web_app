@@ -10,11 +10,24 @@ import {
   useTestSystemMailProfileMutation,
   useListSystemMailTemplatesQuery,
   useUpdateSystemMailTemplateMutation,
+  useListSystemMailFootersQuery,
+  useCreateSystemMailFooterMutation,
+  useUpdateSystemMailFooterMutation,
+  useDeactivateSystemMailFooterMutation,
 } from '../../../api/services NodeJs/systemMailApi';
 import '../../../styles/ictDevelopment.css';
 import '../../../styles/authControls.css';
 import '../appVersions/appVersionManagement.css';
 import './mailSettings.css';
+import MailFooterBuilder from './MailFooterBuilder';
+import {
+  emptyLayout,
+  footerHtmlForPreview,
+  generateFooterHtml,
+  kenilworthDefaultLayout,
+  resolveFooterLayout,
+  rewriteUploadsHtmlForPreview,
+} from './mailFooterLayout';
 
 const EMPTY_PROFILE = {
   code: '',
@@ -28,6 +41,47 @@ const EMPTY_PROFILE = {
   smtpPassword: '',
   isDefault: false,
 };
+
+const EMPTY_FOOTER = {
+  code: '',
+  name: '',
+  description: '',
+  bodyHtml: '',
+  layoutJson: emptyLayout(),
+  isDefault: false,
+  activated: true,
+};
+
+const DEMO_MAIL_VARS = {
+  plantation_name: 'Demo Plantation',
+  period_label: '2026-11-01 – 2026-11-30',
+  invoice_no: '26NOV_DEMO_0001',
+  employee_name: 'Jane Doe',
+  greeting_name: 'Sir / Madam',
+  estate_name: 'North Estate',
+  footer_note: 'This payslip PDF is password-protected. Use your employee ID as the password.',
+  discrepancy_due_date: '15th of December 2026',
+  ledger_cutoff_label: '27th Nov 2026',
+  documents_list_html:
+    '<p style="margin:0 0 14px;">1. CN / DN (Credit Note / Debit Note) for the month of Oct<br/>2. Ledger Summary up to 27th Nov 2026<br/>3. Invoice for the Dec 2026</p>',
+};
+
+function renderMailTemplatePreview(templateStr, vars = DEMO_MAIL_VARS) {
+  return String(templateStr || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => {
+    const v = vars[key];
+    return v == null ? '' : String(v);
+  });
+}
+
+function applyMailFooterPreview(bodyHtml, footerHtml) {
+  const body = String(bodyHtml || '');
+  const footer = String(footerHtml || '');
+  if (!footer) return body.replace(/\{\{\s*mail_footer_html\s*\}\}/g, '');
+  if (/\{\{\s*mail_footer_html\s*\}\}/.test(body)) {
+    return body.replace(/\{\{\s*mail_footer_html\s*\}\}/g, footer);
+  }
+  return `${body}${footer}`;
+}
 
 function ProfilesPanel() {
   const { data, isLoading, refetch } = useListSystemMailProfilesQuery();
@@ -502,10 +556,14 @@ function ProfilesPanel() {
 
 function TemplatesPanel() {
   const { data: profiles } = useListSystemMailProfilesQuery();
+  const { data: footersData } = useListSystemMailFootersQuery();
   const { data, isLoading, refetch } = useListSystemMailTemplatesQuery();
   const [updateTemplate, { isLoading: saving }] = useUpdateSystemMailTemplateMutation();
   const templates = Array.isArray(data) ? data : [];
+  const footers = Array.isArray(footersData) ? footersData : [];
+  const activeFooters = footers.filter((f) => f.activated !== false);
   const [selectedId, setSelectedId] = useState(null);
+  const [designPreviewOpen, setDesignPreviewOpen] = useState(false);
 
   const selected = useMemo(
     () => templates.find((t) => t.id === selectedId) || templates[0] || null,
@@ -526,27 +584,46 @@ function TemplatesPanel() {
       subjectTemplate: selected.subjectTemplate,
       bodyHtmlTemplate: selected.bodyHtmlTemplate,
       profileId: selected.profileId || '',
+      footerId: selected.footerId || '',
       activated: selected.activated,
     });
     if (selectedId == null) setSelectedId(selected.id);
   }, [selected, selectedId]);
+
+  useEffect(() => {
+    setDesignPreviewOpen(false);
+  }, [selectedId]);
 
   const profileName = (id) => {
     const p = (Array.isArray(profiles) ? profiles : []).find((x) => Number(x.id) === Number(id));
     return p ? p.name : 'Company default';
   };
 
+  const footerName = (id) => {
+    const f = footers.find((x) => Number(x.id) === Number(id));
+    return f ? f.name : 'None';
+  };
+
+  const selectedFooterHtml = useMemo(() => {
+    if (!form?.footerId) return '';
+    const f = footers.find((x) => Number(x.id) === Number(form.footerId));
+    // Rebuild from layout_json so uploaded social icons/logos match the builder
+    return footerHtmlForPreview(f);
+  }, [form, footers]);
+
   const previewSubject = useMemo(() => {
     if (!form) return '';
-    return String(form.subjectTemplate || '')
-      .replace(/\{\{\s*plantation_name\s*\}\}/g, 'Demo Plantation')
-      .replace(/\{\{\s*period_label\s*\}\}/g, '2026-11')
-      .replace(/\{\{\s*invoice_no\s*\}\}/g, '26NOV_DEMO_0001')
-      .replace(/\{\{\s*employee_name\s*\}\}/g, 'Jane Doe')
-      .replace(/\{\{\s*greeting_name\s*\}\}/g, 'Jane')
-      .replace(/\{\{\s*estate_name\s*\}\}/g, 'North Estate')
-      .replace(/\{\{\s*footer_note\s*\}\}/g, 'System generated.');
+    return renderMailTemplatePreview(form.subjectTemplate);
   }, [form]);
+
+  const previewBodyHtml = useMemo(() => {
+    if (!form) return '';
+    const body = renderMailTemplatePreview(form.bodyHtmlTemplate, {
+      ...DEMO_MAIL_VARS,
+      mail_footer_html: '{{mail_footer_html}}',
+    });
+    return applyMailFooterPreview(body, selectedFooterHtml);
+  }, [form, selectedFooterHtml]);
 
   if (isLoading) {
     return <div className="avm-loading ict-dev-loading-state">Loading email structures…</div>;
@@ -571,6 +648,7 @@ function TemplatesPanel() {
                 <th>Name</th>
                 <th>Code</th>
                 <th>Profile</th>
+                <th>Footer</th>
                 <th>Status</th>
                 <th className="avm-col-actions">Open</th>
               </tr>
@@ -591,6 +669,7 @@ function TemplatesPanel() {
                     </td>
                     <td className="avm-cell-id">{t.code}</td>
                     <td>{profileName(t.profileId)}</td>
+                    <td>{t.footerName || footerName(t.footerId)}</td>
                     <td>
                       <span className={`avm-badge ${t.activated ? 'badge-active' : 'badge-inactive'}`}>
                         {t.activated ? 'Active' : 'Off'}
@@ -626,6 +705,7 @@ function TemplatesPanel() {
               await updateTemplate({
                 ...form,
                 profileId: form.profileId === '' ? null : Number(form.profileId),
+                footerId: form.footerId === '' ? null : Number(form.footerId),
               }).unwrap();
               toast.success('Email structure saved');
               refetch();
@@ -663,6 +743,25 @@ function TemplatesPanel() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="avm-field avm-field-full">
+                <label>Email footer</label>
+                <select
+                  value={form.footerId}
+                  onChange={(e) => setForm((f) => ({ ...f, footerId: e.target.value }))}
+                >
+                  <option value="">None</option>
+                  {activeFooters.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                      {f.isDefault ? ' (default)' : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="mail-settings-muted" style={{ marginTop: 6 }}>
+                  Design footers under the Footers tab. Use {'{{mail_footer_html}}'} in the body, or
+                  leave it out and the footer is appended automatically.
+                </p>
               </div>
               <div className="avm-field avm-field-full">
                 <label>Description</label>
@@ -704,18 +803,534 @@ function TemplatesPanel() {
               <p>{previewSubject}</p>
               <p className="mail-settings-muted">
                 Placeholders: {'{{plantation_name}}'}, {'{{period_label}}'}, {'{{invoice_no}}'},{' '}
-                {'{{greeting_name}}'}, {'{{estate_name}}'}, {'{{employee_name}}'}, {'{{footer_note}}'}
+                {'{{greeting_name}}'}, {'{{estate_name}}'}, {'{{employee_name}}'},{' '}
+                {'{{discrepancy_due_date}}'}, {'{{documents_list_html}}'}, {'{{footer_note}}'}
               </p>
             </div>
           </div>
 
-          <div className="avm-modal-actions">
+          <div className="avm-modal-actions mail-settings-structure-actions">
+            <button
+              type="button"
+              className="avm-btn avm-btn-edit"
+              disabled={!form?.bodyHtmlTemplate}
+              onClick={() => setDesignPreviewOpen(true)}
+            >
+              <FaEye aria-hidden /> View design
+            </button>
             <button type="submit" className="avm-btn avm-btn-primary" disabled={saving}>
               <FaSave aria-hidden /> {saving ? 'Saving…' : 'Save structure'}
             </button>
           </div>
         </form>
       ) : null}
+
+      {designPreviewOpen && form
+        ? createPortal(
+            <div
+              className="avm-modal-overlay mail-settings-modal-overlay"
+              role="presentation"
+              onClick={() => setDesignPreviewOpen(false)}
+            >
+              <div
+                className="avm-modal mail-settings-modal mail-settings-design-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mail-structure-design-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="avm-modal-header">
+                  <div>
+                    <h2 id="mail-structure-design-title">Email design preview</h2>
+                    <p className="mail-settings-muted">{form.name}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="avm-modal-close"
+                    aria-label="Close"
+                    onClick={() => setDesignPreviewOpen(false)}
+                  >
+                    <FaTimes aria-hidden />
+                  </button>
+                </div>
+                <div className="mail-settings-modal-body mail-settings-design-body">
+                  <div className="mail-settings-design-meta">
+                    <span>Subject</span>
+                    <div>{previewSubject || '(empty)'}</div>
+                  </div>
+                  <div className="mail-settings-design-frame">
+                    <div
+                      className="mail-settings-design-html"
+                      dangerouslySetInnerHTML={{ __html: previewBodyHtml }}
+                    />
+                  </div>
+                  <p className="mail-settings-muted">
+                    Sample placeholders + selected footer. Unsaved editor edits are included.
+                  </p>
+                </div>
+                <div className="mail-settings-modal-actions">
+                  <button
+                    type="button"
+                    className="avm-btn avm-btn-primary"
+                    onClick={() => setDesignPreviewOpen(false)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
+    </div>
+  );
+}
+
+function FootersPanel() {
+  const { data, isLoading, refetch } = useListSystemMailFootersQuery();
+  const [createFooter, { isLoading: creating }] = useCreateSystemMailFooterMutation();
+  const [updateFooter, { isLoading: saving }] = useUpdateSystemMailFooterMutation();
+  const [deactivateFooter] = useDeactivateSystemMailFooterMutation();
+  const footers = Array.isArray(data) ? data : [];
+  const [selectedId, setSelectedId] = useState(null);
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [designPreviewOpen, setDesignPreviewOpen] = useState(false);
+  const [deactivateConfirmOpen, setDeactivateConfirmOpen] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  const [form, setForm] = useState(null);
+
+  const selected = useMemo(
+    () => footers.find((f) => f.id === selectedId) || footers[0] || null,
+    [footers, selectedId]
+  );
+
+  useEffect(() => {
+    if (creatingNew) return;
+    if (!selected) {
+      setForm(null);
+      return;
+    }
+    const layoutJson = resolveFooterLayout(selected);
+    setForm({
+      id: selected.id,
+      code: selected.code,
+      name: selected.name,
+      description: selected.description || '',
+      bodyHtml: selected.bodyHtml || generateFooterHtml(layoutJson),
+      layoutJson,
+      isDefault: Boolean(selected.isDefault),
+      activated: selected.activated !== false,
+    });
+    if (selectedId == null) setSelectedId(selected.id);
+  }, [selected, selectedId, creatingNew]);
+
+  useEffect(() => {
+    setDesignPreviewOpen(false);
+  }, [selectedId, creatingNew]);
+
+  const openCreate = () => {
+    setCreatingNew(true);
+    setSelectedId(null);
+    const layoutJson = emptyLayout();
+    setForm({
+      ...EMPTY_FOOTER,
+      layoutJson,
+      bodyHtml: generateFooterHtml(layoutJson),
+    });
+  };
+
+  const previewHtml = useMemo(() => {
+    if (!form) return '';
+    if (form.layoutJson) return rewriteUploadsHtmlForPreview(generateFooterHtml(form.layoutJson));
+    return rewriteUploadsHtmlForPreview(form.bodyHtml || '');
+  }, [form]);
+
+  if (isLoading) {
+    return <div className="avm-loading ict-dev-loading-state">Loading footers…</div>;
+  }
+
+  return (
+    <div className="mail-settings-split">
+      <div className="avm-table-wrap ict-dev-card ict-dev-section mail-settings-list-panel">
+        <div className="mail-settings-editor-heading" style={{ marginBottom: 10 }}>
+          <h3 className="ict-dev-section-title">Email footers</h3>
+          <button type="button" className="avm-btn avm-btn-primary" onClick={openCreate}>
+            <FaPlus aria-hidden /> New footer
+          </button>
+        </div>
+        {!footers.length ? (
+          <div className="avm-empty">
+            <p>
+              No footers yet. Run 20261202_155700_system_mail_footers.sql then
+              20261202_160000_system_mail_footer_builder.sql, or create one.
+            </p>
+          </div>
+        ) : (
+          <div className="avm-table-scroll">
+            <table className="avm-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Code</th>
+                  <th>Default</th>
+                  <th>Status</th>
+                  <th className="avm-col-actions">Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {footers.map((f) => {
+                  const isOpen = !creatingNew && selected?.id === f.id;
+                  return (
+                    <tr
+                      key={f.id}
+                      className={isOpen ? 'mail-settings-row-active' : ''}
+                      aria-selected={isOpen}
+                      onClick={() => {
+                        setCreatingNew(false);
+                        setSelectedId(f.id);
+                      }}
+                    >
+                      <td className="avm-cell-name">
+                        {f.name}
+                        {isOpen ? (
+                          <span className="mail-settings-editing-pill">Editing</span>
+                        ) : null}
+                      </td>
+                      <td className="avm-cell-id">{f.code}</td>
+                      <td>{f.isDefault ? 'Yes' : '—'}</td>
+                      <td>
+                        <span
+                          className={`avm-badge ${f.activated ? 'badge-active' : 'badge-inactive'}`}
+                        >
+                          {f.activated ? 'Active' : 'Off'}
+                        </span>
+                      </td>
+                      <td className="avm-col-actions">
+                        <button
+                          type="button"
+                          className="avm-btn avm-btn-edit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCreatingNew(false);
+                            setSelectedId(f.id);
+                          }}
+                        >
+                          {isOpen ? 'Open' : 'Edit'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {form ? (
+        <form
+          className="ict-dev-card ict-dev-section mail-settings-editor"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const layoutJson = form.layoutJson || emptyLayout();
+              const payload = {
+                ...form,
+                layoutJson,
+                bodyHtml: generateFooterHtml(layoutJson),
+              };
+              if (creatingNew) {
+                const created = await createFooter(payload).unwrap();
+                toast.success('Footer created');
+                setCreatingNew(false);
+                setSelectedId(created?.id || null);
+                if (created) {
+                  const layout = resolveFooterLayout(created);
+                  setForm({
+                    id: created.id,
+                    code: created.code,
+                    name: created.name,
+                    description: created.description || '',
+                    bodyHtml: created.bodyHtml || generateFooterHtml(layout),
+                    layoutJson: layout,
+                    isDefault: Boolean(created.isDefault),
+                    activated: created.activated !== false,
+                  });
+                }
+              } else {
+                const saved = await updateFooter(payload).unwrap();
+                toast.success('Footer saved');
+                if (saved) {
+                  const layout = resolveFooterLayout(saved);
+                  setForm({
+                    id: saved.id,
+                    code: saved.code,
+                    name: saved.name,
+                    description: saved.description || '',
+                    bodyHtml: saved.bodyHtml || generateFooterHtml(layout),
+                    layoutJson: layout,
+                    isDefault: Boolean(saved.isDefault),
+                    activated: saved.activated !== false,
+                  });
+                }
+              }
+              refetch();
+            } catch (err) {
+              toast.error(err?.data?.message || err?.message || 'Save failed');
+            }
+          }}
+        >
+          <div className="mail-settings-editor-heading">
+            <h3 className="ict-dev-section-title">
+              {creatingNew ? 'New footer' : form.name || 'Footer'}
+            </h3>
+            <span className="mail-settings-editing-pill">
+              {creatingNew ? 'Creating' : 'Editing'}
+            </span>
+          </div>
+          {!creatingNew ? (
+            <p className="mail-settings-muted">Code: {form.code}</p>
+          ) : null}
+
+          <div className="mail-settings-editor-scroll">
+            <div className="avm-form-grid">
+              {creatingNew ? (
+                <div className="avm-field">
+                  <label>Code</label>
+                  <input
+                    value={form.code}
+                    onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+                    placeholder="kenilworth_default"
+                    required
+                  />
+                </div>
+              ) : null}
+              <div className="avm-field">
+                <label>Display name</label>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  required
+                />
+              </div>
+              <div className="avm-field avm-field-full">
+                <label>Description</label>
+                <input
+                  value={form.description}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Short note for ICT (optional)"
+                />
+              </div>
+            </div>
+
+            <div className="mail-footer-reset-row">
+              <button
+                type="button"
+                className="avm-btn avm-btn-edit"
+                onClick={() => {
+                  const layoutJson = kenilworthDefaultLayout();
+                  setForm((f) => ({
+                    ...f,
+                    layoutJson,
+                    bodyHtml: generateFooterHtml(layoutJson),
+                  }));
+                  toast.info('Loaded Kenilworth brand template — click Save footer to keep it');
+                }}
+              >
+                Load Kenilworth brand template
+              </button>
+            </div>
+
+            <MailFooterBuilder
+              layout={form.layoutJson || emptyLayout()}
+              onChange={(layoutJson) =>
+                setForm((f) => ({
+                  ...f,
+                  layoutJson,
+                  bodyHtml: generateFooterHtml(layoutJson),
+                }))
+              }
+            />
+
+            <label className="mail-settings-check-row">
+              <input
+                type="checkbox"
+                checked={form.isDefault}
+                onChange={(e) => setForm((f) => ({ ...f, isDefault: e.target.checked }))}
+              />
+              Default footer
+            </label>
+            <label className="mail-settings-check-row">
+              <input
+                type="checkbox"
+                checked={form.activated}
+                onChange={(e) => setForm((f) => ({ ...f, activated: e.target.checked }))}
+              />
+              Active
+            </label>
+          </div>
+
+          <div className="avm-modal-actions mail-settings-structure-actions">
+            {!creatingNew ? (
+              <button
+                type="button"
+                className="avm-btn avm-btn-edit"
+                onClick={() => setDeactivateConfirmOpen(true)}
+              >
+                Deactivate
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="avm-btn avm-btn-edit"
+                onClick={() => {
+                  setCreatingNew(false);
+                  if (selected) setSelectedId(selected.id);
+                }}
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="button"
+              className="avm-btn avm-btn-edit"
+              disabled={!form.bodyHtml}
+              onClick={() => setDesignPreviewOpen(true)}
+            >
+              <FaEye aria-hidden /> View design
+            </button>
+            <button
+              type="submit"
+              className="avm-btn avm-btn-primary"
+              disabled={saving || creating}
+            >
+              <FaSave aria-hidden />{' '}
+              {saving || creating ? 'Saving…' : creatingNew ? 'Create footer' : 'Save footer'}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {designPreviewOpen && form
+        ? createPortal(
+            <div
+              className="avm-modal-overlay mail-settings-modal-overlay"
+              role="presentation"
+              onClick={() => setDesignPreviewOpen(false)}
+            >
+              <div
+                className="avm-modal mail-settings-modal mail-settings-design-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mail-footer-design-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="avm-modal-header">
+                  <div>
+                    <h2 id="mail-footer-design-title">Footer design preview</h2>
+                    <p className="mail-settings-muted">{form.name || form.code || 'Footer'}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="avm-modal-close"
+                    aria-label="Close"
+                    onClick={() => setDesignPreviewOpen(false)}
+                  >
+                    <FaTimes aria-hidden />
+                  </button>
+                </div>
+                <div className="mail-settings-modal-body mail-settings-design-body">
+                  <div className="mail-settings-design-frame">
+                    <div
+                      className="mail-settings-design-html"
+                      dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    />
+                  </div>
+                </div>
+                <div className="mail-settings-modal-actions">
+                  <button
+                    type="button"
+                    className="avm-btn avm-btn-primary"
+                    onClick={() => setDesignPreviewOpen(false)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
+
+      {deactivateConfirmOpen && form
+        ? createPortal(
+            <div
+              className="avm-modal-overlay mail-settings-modal-overlay"
+              role="presentation"
+              onClick={() => !deactivating && setDeactivateConfirmOpen(false)}
+            >
+              <div
+                className="avm-modal mail-settings-modal mail-settings-confirm-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mail-footer-deactivate-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="avm-modal-header">
+                  <div>
+                    <h2 id="mail-footer-deactivate-title">Deactivate footer</h2>
+                    <p className="mail-settings-muted">This can be turned back on later if needed.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="avm-modal-close"
+                    aria-label="Close"
+                    disabled={deactivating}
+                    onClick={() => setDeactivateConfirmOpen(false)}
+                  >
+                    <FaTimes aria-hidden />
+                  </button>
+                </div>
+                <div className="mail-settings-modal-body mail-settings-confirm-body">
+                  <p className="mail-settings-confirm-copy">
+                    Deactivate <strong>{form.name || form.code || 'this footer'}</strong>?
+                  </p>
+                </div>
+                <div className="mail-settings-modal-actions">
+                  <button
+                    type="button"
+                    className="avm-btn avm-btn-edit"
+                    disabled={deactivating}
+                    onClick={() => setDeactivateConfirmOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="avm-btn avm-btn-primary"
+                    disabled={deactivating}
+                    onClick={async () => {
+                      setDeactivating(true);
+                      try {
+                        await deactivateFooter({ id: form.id }).unwrap();
+                        toast.success('Footer deactivated');
+                        setDeactivateConfirmOpen(false);
+                        refetch();
+                      } catch (err) {
+                        toast.error(err?.data?.message || err?.message || 'Deactivate failed');
+                      } finally {
+                        setDeactivating(false);
+                      }
+                    }}
+                  >
+                    {deactivating ? 'Deactivating…' : 'Deactivate'}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
@@ -754,9 +1369,24 @@ export default function MailSettingsPage() {
         >
           Email structures
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`auth-controls-tab${tab === 'footers' ? ' active' : ''}`}
+          aria-selected={tab === 'footers'}
+          onClick={() => setTab('footers')}
+        >
+          Footers
+        </button>
       </div>
 
-      {tab === 'profiles' ? <ProfilesPanel /> : <TemplatesPanel />}
+      {tab === 'profiles' ? (
+        <ProfilesPanel />
+      ) : tab === 'footers' ? (
+        <FootersPanel />
+      ) : (
+        <TemplatesPanel />
+      )}
     </div>
   );
 }
