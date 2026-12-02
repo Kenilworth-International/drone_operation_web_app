@@ -39,10 +39,10 @@ function ImageBlockEditor({ rowId, block, layout, onChange }) {
       const result = await uploadImage(fd).unwrap();
       const url = result?.url || result?.urlPath;
       if (!url) throw new Error('Upload returned no URL');
+      // Persist absolute API URL when possible so live frontend / emails resolve media.
       onChange(
         updateBlock(layout, rowId, block.id, {
-          src: url,
-          // Keep a sensible height if only width was stretched for banners
+          src: resolveMediaUrl(url) || url,
           alt: block.alt || file.name?.replace(/\.[^.]+$/, '') || 'Image',
         })
       );
@@ -428,9 +428,9 @@ function SocialItemRow({ rowId, block, layout, onChange, item, idx }) {
       const fd = new FormData();
       fd.append('image', file);
       const result = await uploadImage(fd).unwrap();
-      const url = result?.url;
+      const url = result?.url || result?.urlPath;
       if (!url) throw new Error('Upload returned no URL');
-      patchItem({ iconSrc: url });
+      patchItem({ iconSrc: resolveMediaUrl(url) || url });
       toast.success('Icon uploaded');
     } catch (err) {
       toast.error(err?.data?.message || err?.message || 'Upload failed');

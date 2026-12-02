@@ -200,14 +200,39 @@ function isLocalBrowserHost() {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
-function apiProxyOrigin() {
-  const proxy = String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/$/, '');
-  return /^https?:\/\//i.test(proxy) ? proxy : '';
+/**
+ * API origin that actually serves /uploads.
+ * Live frontend host does NOT proxy /uploads — must use the Node API host.
+ * Local CRA uses REACT_APP_NODE_API_PROXY or same-origin setupProxy.
+ */
+function uploadsApiOrigin() {
+  const fromEnv = String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/$/, '');
+  if (/^https?:\/\//i.test(fromEnv)) return fromEnv;
+
+  // Avoid importing RTK/store here — mirror nodeBackendUrl.js host rules.
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return ''; // CRA setupProxy /uploads → API
+    }
+    const env = process.env.REACT_APP_ENV;
+    if (env === 'production') return 'https://dsms-web-api.kenilworthinternational.com';
+    if (env === 'development' || hostname.includes('dev')) {
+      return 'https://dsms-web-api-dev.kenilworthinternational.com';
+    }
+    if (hostname.includes('test')) return 'https://dsms-api-test.kenilworth.international.com';
+    return 'https://dsms-web-api.kenilworthinternational.com';
+  }
+
+  if (process.env.REACT_APP_ENV === 'production') {
+    return 'https://dsms-web-api.kenilworthinternational.com';
+  }
+  return 'https://dsms-web-api-dev.kenilworthinternational.com';
 }
 
 /**
  * Resolve media for on-screen preview / generated HTML.
- * Prefer absolute API host for /uploads so logos work even when CRA binary proxy fails.
+ * Relative /uploads must become absolute API URLs on live (no frontend proxy).
  */
 export function resolveMediaUrl(src) {
   const value = String(src || '').trim();
@@ -218,7 +243,7 @@ export function resolveMediaUrl(src) {
     try {
       const u = new URL(value);
       if (u.pathname.startsWith('/uploads/') && isLocalBrowserHost()) {
-        const origin = apiProxyOrigin();
+        const origin = uploadsApiOrigin();
         return origin ? `${origin}${u.pathname}${u.search || ''}` : `${u.pathname}${u.search || ''}`;
       }
     } catch (_e) {
@@ -227,24 +252,26 @@ export function resolveMediaUrl(src) {
     return value;
   }
 
-  if (value.startsWith('/uploads/')) {
-    const origin = apiProxyOrigin();
+  if (value.startsWith('/uploads/') || value.startsWith('/documents/')) {
+    const origin = uploadsApiOrigin();
     if (origin) return `${origin}${value}`;
   }
   return value;
 }
 
-/** Normalize /uploads URLs in HTML for local preview (prefer configured API host). */
+/** Ensure /uploads paths in HTML point at the API host (needed on live frontend). */
 export function rewriteUploadsHtmlForPreview(html) {
   const raw = String(html || '');
-  if (!raw || !isLocalBrowserHost()) return raw;
-  const origin = apiProxyOrigin();
-  if (origin) {
-    // Point relative upload paths at the API host; leave other absolute URLs alone.
-    return raw.replace(/(src|href)=(["'])(\/uploads\/[^"']+)\2/gi, `$1=$2${origin}$3$2`);
+  if (!raw) return raw;
+  const origin = uploadsApiOrigin();
+  if (!origin) {
+    // Localhost without explicit proxy: keep same-origin /uploads for CRA setupProxy.
+    if (!isLocalBrowserHost()) return raw;
+    return raw.replace(/https?:\/\/[^"'\s>]+(\/uploads\/[^"'\s>]*)/gi, '$1');
   }
-  // No proxy host: keep same-origin /uploads (CRA setupProxy).
-  return raw.replace(/https?:\/\/[^"'\s>]+(\/uploads\/[^"'\s>]*)/gi, '$1');
+  return raw
+    .replace(/(src|href)=(["'])(\/uploads\/[^"']+)\2/gi, `$1=$2${origin}$3$2`)
+    .replace(/(src|href)=(["'])(\/documents\/[^"']+)\2/gi, `$1=$2${origin}$3$2`);
 }
 
 export function emptyBlock(type = 'text') {
