@@ -2201,3 +2201,129 @@
   gap: 4px;
   white-space: nowrap;
 }
+
+.inv-email-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.inv-email-subject-cell {
+  max-width: 220px;
+  font-size: 12.5px;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-email-subject-missing {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.inv-email-detail-modal.plantation-invoice-modal {
+  width: min(760px, calc(100vw - 32px));
+  max-width: min(760px, calc(100vw - 32px));
+  max-height: min(90vh, 860px);
+}
+
+.inv-email-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+  max-height: min(68vh, 640px);
+}
+
+.inv-email-detail-meta {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.inv-email-detail-meta > div {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.inv-email-detail-meta dt {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding-top: 2px;
+}
+
+.inv-email-detail-meta dd {
+  margin: 0;
+  font-size: 13px;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.inv-email-detail-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.inv-email-detail-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inv-email-detail-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 13px;
+}
+
+.inv-email-detail-files span {
+  font-size: 11px;
+  color: #64748b;
+  text-transform: capitalize;
+}
+
+.inv-email-detail-empty {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.inv-email-detail-preview-frame {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: auto;
+  max-height: 320px;
+}
+
+.inv-email-detail-preview-html {
+  padding: 16px 18px;
+  color: #1e293b;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.inv-email-detail-preview-html img {
+  max-width: 100%;
+  height: auto;
+}

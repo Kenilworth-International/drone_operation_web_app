@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Bars } from 'react-loader-spinner';
-import { FiRefreshCw, FiRotateCcw, FiX } from 'react-icons/fi';
+import { FiEye, FiRefreshCw, FiRotateCcw, FiX } from 'react-icons/fi';
 import {
   useListPlantationInvoiceEmailHistoryQuery,
   useRetryPlantationInvoiceEmailMutation,
@@ -107,6 +107,7 @@ export default function PlantationInvoiceEmailHistory() {
   const [searchApplied, setSearchApplied] = useState('');
   const [retryingId, setRetryingId] = useState(null);
   const [attachPopup, setAttachPopup] = useState(null);
+  const [detailRow, setDetailRow] = useState(null);
 
   const { data, isLoading, isFetching, refetch } = useListPlantationInvoiceEmailHistoryQuery({
     plantationId: plantationFilter || undefined,
@@ -222,8 +223,8 @@ export default function PlantationInvoiceEmailHistory() {
       </div>
 
       <p className="plantation-invoice-email-history-hint">
-        Create the invoice (and work summary for final / credit note) first, then send from the create
-        dialog. Failed sends can be retried here — PDFs are rebuilt and resent to that recipient.
+        System mail history (not Outlook Sent). Open <strong>View</strong> for subject, body, and
+        files. Failed sends can be retried — PDFs are rebuilt and resent to that recipient.
       </p>
 
       {loading && rows.length === 0 ? (
@@ -241,7 +242,7 @@ export default function PlantationInvoiceEmailHistory() {
                 <th>Invoice</th>
                 <th>Plantation</th>
                 <th>Recipient</th>
-                <th>Scope</th>
+                <th>Subject</th>
                 <th>Attachments</th>
                 <th>Status</th>
                 <th>By</th>
@@ -276,7 +277,13 @@ export default function PlantationInvoiceEmailHistory() {
                         {row.estateName ? <small>{row.estateName}</small> : null}
                       </div>
                     </td>
-                    <td className="inv-email-scope">{row.scope || '-'}</td>
+                    <td className="inv-email-subject-cell" title={row.subject || ''}>
+                      {row.subject || (
+                        <span className="inv-email-subject-missing">
+                          {row.templateCode || '—'}
+                        </span>
+                      )}
+                    </td>
                     <td>
                       {attachments.length === 0 ? (
                         '-'
@@ -320,7 +327,15 @@ export default function PlantationInvoiceEmailHistory() {
                       ) : null}
                     </td>
                     <td>{row.actionByName || '-'}</td>
-                    <td className="work-summary-pdf-history-actions">
+                    <td className="work-summary-pdf-history-actions inv-email-row-actions">
+                      <button
+                        type="button"
+                        className="plantation-invoice-btn plantation-invoice-btn-link"
+                        onClick={() => setDetailRow(row)}
+                        title="View subject, body, and files"
+                      >
+                        <FiEye aria-hidden /> View
+                      </button>
                       {canRetry ? (
                         <button
                           type="button"
@@ -395,6 +410,113 @@ export default function PlantationInvoiceEmailHistory() {
                 type="button"
                 className="plantation-invoice-btn plantation-invoice-btn-secondary"
                 onClick={() => setAttachPopup(null)}
+              >
+                Close
+              </button>
+            </footer>
+          </div>
+        </div>
+      ) : null}
+
+      {detailRow ? (
+        <div
+          className="plantation-invoice-modal-overlay inv-email-attach-popup-overlay"
+          role="presentation"
+          onClick={() => setDetailRow(null)}
+        >
+          <div
+            className="plantation-invoice-modal inv-email-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inv-email-detail-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="plantation-invoice-modal-header">
+              <div>
+                <h2 id="inv-email-detail-title">Email details</h2>
+                <p className="inv-email-attach-popup-meta">
+                  {formatDateTime(detailRow.sentAt)}
+                  {detailRow.status ? ` · ${STATUS_LABELS[detailRow.status] || detailRow.status}` : ''}
+                  {detailRow.scope ? ` · ${detailRow.scope}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="plantation-invoice-modal-close"
+                onClick={() => setDetailRow(null)}
+                aria-label="Close"
+              >
+                <FiX aria-hidden />
+              </button>
+            </header>
+            <div className="plantation-invoice-modal-body inv-email-detail-body">
+              <dl className="inv-email-detail-meta">
+                <div>
+                  <dt>From</dt>
+                  <dd>{detailRow.fromEmail || '—'}</dd>
+                </div>
+                <div>
+                  <dt>To</dt>
+                  <dd>
+                    {detailRow.recipientEmail || '—'}
+                    {detailRow.estateName ? ` (${detailRow.estateName})` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Subject</dt>
+                  <dd>{detailRow.subject || '— (not stored for older sends)'}</dd>
+                </div>
+                <div>
+                  <dt>Template</dt>
+                  <dd>{detailRow.templateCode || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Ref</dt>
+                  <dd>
+                    {detailRow.invoiceNo || '—'}
+                    {detailRow.plantationName ? ` · ${detailRow.plantationName}` : ''}
+                  </dd>
+                </div>
+              </dl>
+
+              <section className="inv-email-detail-section">
+                <h3>Attachments</h3>
+                {Array.isArray(detailRow.attachments) && detailRow.attachments.length ? (
+                  <ul className="inv-email-detail-files">
+                    {detailRow.attachments.map((a, i) => (
+                      <li key={`detail-a-${i}`}>
+                        <strong>{attachLabel(a)}</strong>
+                        {a.kind ? <span>{a.kind}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="inv-email-detail-empty">No attachment metadata logged.</p>
+                )}
+              </section>
+
+              <section className="inv-email-detail-section">
+                <h3>Content</h3>
+                {detailRow.bodyHtml ? (
+                  <div className="inv-email-detail-preview-frame">
+                    <div
+                      className="inv-email-detail-preview-html"
+                      dangerouslySetInnerHTML={{ __html: detailRow.bodyHtml }}
+                    />
+                  </div>
+                ) : (
+                  <p className="inv-email-detail-empty">
+                    Body was not stored for this send. New emails after this update will show the full
+                    message here.
+                  </p>
+                )}
+              </section>
+            </div>
+            <footer className="plantation-invoice-modal-footer">
+              <button
+                type="button"
+                className="plantation-invoice-btn plantation-invoice-btn-secondary"
+                onClick={() => setDetailRow(null)}
               >
                 Close
               </button>
