@@ -37,9 +37,15 @@ function ImageBlockEditor({ rowId, block, layout, onChange }) {
       const fd = new FormData();
       fd.append('image', file);
       const result = await uploadImage(fd).unwrap();
-      const url = result?.url;
+      const url = result?.url || result?.urlPath;
       if (!url) throw new Error('Upload returned no URL');
-      onChange(updateBlock(layout, rowId, block.id, { src: url }));
+      onChange(
+        updateBlock(layout, rowId, block.id, {
+          src: url,
+          // Keep a sensible height if only width was stretched for banners
+          alt: block.alt || file.name?.replace(/\.[^.]+$/, '') || 'Image',
+        })
+      );
       toast.success('Image uploaded');
     } catch (err) {
       toast.error(err?.data?.message || err?.message || 'Upload failed');

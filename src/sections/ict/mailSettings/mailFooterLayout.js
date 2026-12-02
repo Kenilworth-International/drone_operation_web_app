@@ -200,33 +200,50 @@ function isLocalBrowserHost() {
   return host === 'localhost' || host === '127.0.0.1';
 }
 
+function apiProxyOrigin() {
+  const proxy = String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/$/, '');
+  return /^https?:\/\//i.test(proxy) ? proxy : '';
+}
+
 /**
- * Resolve media for on-screen preview.
- * Local CRA proxies /uploads — rewrite absolute API upload URLs to same-origin paths
- * so icons/logos load after save (body_html often stores full API_BASE_URL links).
+ * Resolve media for on-screen preview / generated HTML.
+ * Prefer absolute API host for /uploads so logos work even when CRA binary proxy fails.
  */
 export function resolveMediaUrl(src) {
   const value = String(src || '').trim();
   if (!value) return '';
   if (value.startsWith('data:') || value.startsWith('blob:')) return value;
+
   if (/^https?:\/\//i.test(value)) {
     try {
       const u = new URL(value);
       if (u.pathname.startsWith('/uploads/') && isLocalBrowserHost()) {
-        return `${u.pathname}${u.search || ''}`;
+        const origin = apiProxyOrigin();
+        return origin ? `${origin}${u.pathname}${u.search || ''}` : `${u.pathname}${u.search || ''}`;
       }
     } catch (_e) {
       /* keep original */
     }
     return value;
   }
+
+  if (value.startsWith('/uploads/')) {
+    const origin = apiProxyOrigin();
+    if (origin) return `${origin}${value}`;
+  }
   return value;
 }
 
-/** Rewrite absolute /uploads URLs inside HTML for local preview via CRA proxy. */
+/** Normalize /uploads URLs in HTML for local preview (prefer configured API host). */
 export function rewriteUploadsHtmlForPreview(html) {
   const raw = String(html || '');
   if (!raw || !isLocalBrowserHost()) return raw;
+  const origin = apiProxyOrigin();
+  if (origin) {
+    // Point relative upload paths at the API host; leave other absolute URLs alone.
+    return raw.replace(/(src|href)=(["'])(\/uploads\/[^"']+)\2/gi, `$1=$2${origin}$3$2`);
+  }
+  // No proxy host: keep same-origin /uploads (CRA setupProxy).
   return raw.replace(/https?:\/\/[^"'\s>]+(\/uploads\/[^"'\s>]*)/gi, '$1');
 }
 
@@ -285,13 +302,21 @@ function applyTextLinks(text, links = []) {
   const sorted = [...(links || [])]
     .filter((l) => l && l.label && l.href)
     .sort((a, b) => String(b.label).length - String(a.label).length);
+  // Tokenize first so shorter labels (e.g. domain) cannot nest inside longer ones (email).
+  const placeholders = [];
   for (const link of sorted) {
     const label = escapeHtml(link.label);
+    if (!label || !out.includes(label)) continue;
     const href = escapeHtml(link.href);
-    out = out.split(label).join(
+    const token = `\u0000LINK${placeholders.length}\u0000`;
+    out = out.split(label).join(token);
+    placeholders.push(
       `<a href="${href}" style="color:#2563eb;text-decoration:none;">${label}</a>`
     );
   }
+  placeholders.forEach((html, i) => {
+    out = out.split(`\u0000LINK${i}\u0000`).join(html);
+  });
   return out;
 }
 

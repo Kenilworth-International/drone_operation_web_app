@@ -706,21 +706,29 @@ function EstateDetailPanel({ estateId }) {
 
 export function PlantationEstatesDrawer({ plantation, open, onClose }) {
   const plantationId = plantation?.id;
-  const { data, isLoading } = useListEstatesForPlantationBillQuery(plantationId, {
+  const { data, isLoading, isFetching } = useListEstatesForPlantationBillQuery(plantationId, {
     skip: !open || !plantationId,
   });
   const estates = Array.isArray(data) ? data : [];
   const [activeEstateId, setActiveEstateId] = useState(null);
 
+  // Reset selection whenever the drawer closes or plantation changes,
+  // otherwise the previous plantation's estate detail stays on screen.
   useEffect(() => {
-    if (!open) setActiveEstateId(null);
-  }, [open]);
+    setActiveEstateId(null);
+  }, [open, plantationId]);
 
   useEffect(() => {
-    if (estates.length && activeEstateId == null) {
+    if (!open || !plantationId) return;
+    if (!estates.length) {
+      if (activeEstateId != null) setActiveEstateId(null);
+      return;
+    }
+    const stillValid = estates.some((e) => Number(e.id) === Number(activeEstateId));
+    if (!stillValid) {
       setActiveEstateId(estates[0].id);
     }
-  }, [estates, activeEstateId]);
+  }, [open, plantationId, estates, activeEstateId]);
 
   if (!open || !plantation) return null;
 
@@ -745,13 +753,17 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
         </header>
         <div className="cc-estates-drawer__body">
           <nav className="cc-estates-drawer__nav" aria-label="Estates">
-            {isLoading ? <p>Loading estates…</p> : null}
-            {!isLoading && !estates.length ? <p>No active estates.</p> : null}
+            {isLoading || (isFetching && !estates.length) ? <p>Loading estates…</p> : null}
+            {!isLoading && !(isFetching && !estates.length) && !estates.length ? (
+              <p>No active estates.</p>
+            ) : null}
             {estates.map((e) => (
               <button
-                key={e.id}
+                key={`${plantationId}-${e.id}`}
                 type="button"
-                className={`cc-estates-drawer__estate${activeEstateId === e.id ? ' is-active' : ''}`}
+                className={`cc-estates-drawer__estate${
+                  Number(activeEstateId) === Number(e.id) ? ' is-active' : ''
+                }`}
                 onClick={() => setActiveEstateId(e.id)}
               >
                 <span className="cc-estates-drawer__estate-name">{e.estate}</span>
@@ -762,10 +774,12 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
             ))}
           </nav>
           <div className="cc-estates-drawer__editor">
-            {activeEstateId ? (
-              <EstateDetailPanel estateId={activeEstateId} />
+            {activeEstateId && estates.some((e) => Number(e.id) === Number(activeEstateId)) ? (
+              <EstateDetailPanel key={`estate-${plantationId}-${activeEstateId}`} estateId={activeEstateId} />
             ) : (
-              <p className="cc-emails-editor__empty">Select an estate.</p>
+              <p className="cc-emails-editor__empty">
+                {isLoading || isFetching ? 'Loading estate details…' : 'Select an estate.'}
+              </p>
             )}
           </div>
         </div>
