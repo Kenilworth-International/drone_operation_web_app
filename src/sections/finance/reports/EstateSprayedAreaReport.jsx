@@ -93,6 +93,20 @@ const formatMetricCell = (row, value, { percent = false } = {}) => {
 
 const billableRows = (rows) => (rows || []).filter((row) => !row?.isManagerCanceled);
 
+/** Estate IDs that actually appear in the work-summary rows (not merely checkbox-selected). */
+const estateIdsPresentInRows = (rows, selectedEstateIds = []) => {
+  const withWork = new Set();
+  for (const row of billableRows(rows)) {
+    const id = Number(row.estateId ?? row.estate_id);
+    if (Number.isFinite(id) && id > 0) withWork.add(id);
+  }
+  const selected = (selectedEstateIds || [])
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (!selected.length) return [...withWork];
+  return selected.filter((id) => withWork.has(id));
+};
+
 const extractListData = (payload) => {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== 'object') return [];
@@ -853,8 +867,14 @@ const EstateSprayedAreaReport = ({
                 (Array.isArray(plantations) ? plantations : []).find(
                     (p) => p.id === selectedPlantation
                 )?.plantation || 'Plantation';
+            // Only estates that have work in this summary — not every checked estate.
+            const workEstateIds = estateIdsPresentInRows(getFilteredRows(), selectedEstates);
+            if (!workEstateIds.length) {
+                toast.error('No estates with work summary rows to email');
+                return;
+            }
             const estateNames = (Array.isArray(estates) ? estates : [])
-                .filter((e) => selectedEstates.includes(e.id))
+                .filter((e) => workEstateIds.includes(e.id) || workEstateIds.includes(Number(e.id)))
                 .map((e) => e.estate);
             const periodLabel = formatWorkSummaryTitle(periodStart).replace(
                 /\s*Work Summary.*$/i,
@@ -863,7 +883,7 @@ const EstateSprayedAreaReport = ({
 
             const recipients = await fetchEmailRecipients({
                 plantationId: Number(selectedPlantation),
-                estateIds: selectedEstates,
+                estateIds: workEstateIds,
             }).unwrap();
 
             const plantationContacts = (recipients?.plantationContacts || []).filter(
@@ -975,9 +995,15 @@ const EstateSprayedAreaReport = ({
                 toast.info(formatWorkSummaryTitle(periodStart, created.savedPdfId));
             }
 
+            const workEstateIds = estateIdsPresentInRows(getFilteredRows(), selectedEstates);
+            if (!workEstateIds.length) {
+                toast.error('Work summary created, but no estates with rows to email');
+                return;
+            }
+
             const recipients = await fetchEmailRecipients({
                 plantationId: Number(selectedPlantation),
-                estateIds: selectedEstates,
+                estateIds: workEstateIds,
             }).unwrap();
 
             const plantationContactIds = (recipients?.plantationContacts || [])
@@ -992,7 +1018,7 @@ const EstateSprayedAreaReport = ({
 
             const result = await sendWorkSummaryEmail({
                 pdfDocumentId,
-                estateIds: selectedEstates,
+                estateIds: workEstateIds,
                 plantationContactIds,
                 estateContactIds,
                 sendPlantation: true,
