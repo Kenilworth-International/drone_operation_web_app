@@ -137,6 +137,10 @@ export default function CreatePlantationInvoiceModal({
   const [emailRecipients, setEmailRecipients] = useState(null);
   const [selectedPlantationContactIds, setSelectedPlantationContactIds] = useState([]);
   const [selectedEstateContactIds, setSelectedEstateContactIds] = useState({});
+  /** Plantation attachments: invoice PDF + optional full work summary. */
+  const [plantationAttach, setPlantationAttach] = useState({ invoice: true, workSummary: true });
+  /** Per-estate attachments: statement and/or work summary (neither = skip estate email). */
+  const [estateAttach, setEstateAttach] = useState({});
   const fuelDefaultsAppliedRef = useRef(false);
 
   const onCloseRef = useRef(onClose);
@@ -153,6 +157,35 @@ export default function CreatePlantationInvoiceModal({
         .join(','),
     [estateIds]
   );
+
+  /**
+   * Only estates actually on this document:
+   * - Final/CN: billed Ha > 0
+   * - Pre: estates with scheduled plans that month (plan_count / estimated Ha)
+   */
+  const emailEstateIdsKey = useMemo(() => {
+    if (!draft) return '';
+    const fromBilling = (draft.billing_ha_by_estate || [])
+      .filter((e) => {
+        const ha =
+          (Number(e.Spray) || 0) + (Number(e.Spread) || 0) + (Number(e.Scout) || 0);
+        const plans = Number(e.plan_count) || 0;
+        return ha > 0.0001 || plans > 0;
+      })
+      .map((e) => Number(e.estate_id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const fromLines = (draft.line_items || [])
+      .map((li) => Number(li.estate_id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const fromPlanGroups = (draft.plan_groups || [])
+      .filter((g) => (Number(g.plan_count) || 0) > 0)
+      .map((g) => Number(g.estate_id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const ids = [...new Set([...fromBilling, ...fromLines, ...fromPlanGroups])].sort(
+      (a, b) => a - b
+    );
+    return ids.join(',');
+  }, [draft]);
 
   useEffect(() => {
     setLocalHaPerPlan(String(haPerPlan ?? 15));
@@ -176,6 +209,8 @@ export default function CreatePlantationInvoiceModal({
       setEmailRecipients(null);
       setSelectedPlantationContactIds([]);
       setSelectedEstateContactIds({});
+      setPlantationAttach({ invoice: true, workSummary: true });
+      setEstateAttach({});
       fuelDefaultsAppliedRef.current = false;
       return undefined;
     }
@@ -184,8 +219,10 @@ export default function CreatePlantationInvoiceModal({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !plantationId || !estateIdsKey) return undefined;
-    const estates = estateIdsKey.split(',').map((v) => Number(v));
+    if (!open || !plantationId || !draft) return undefined;
+    const estates = emailEstateIdsKey
+      ? emailEstateIdsKey.split(',').map((v) => Number(v)).filter((n) => n > 0)
+      : [];
     let cancelled = false;
     (async () => {
       try {
@@ -199,12 +236,16 @@ export default function CreatePlantationInvoiceModal({
           (data?.plantationContacts || []).filter((c) => c.billEnabled).map((c) => c.id)
         );
         const estateMap = {};
+        const attachMap = {};
         (data?.estates || []).forEach((est) => {
           estateMap[est.estateId] = (est.contacts || [])
             .filter((c) => c.billEnabled)
             .map((c) => c.id);
+          attachMap[est.estateId] = { statement: true, workSummary: true };
         });
         setSelectedEstateContactIds(estateMap);
+        setEstateAttach(attachMap);
+        setPlantationAttach({ invoice: true, workSummary: true });
       } catch {
         if (!cancelled) setEmailRecipients(null);
       }
@@ -212,7 +253,7 @@ export default function CreatePlantationInvoiceModal({
     return () => {
       cancelled = true;
     };
-  }, [open, plantationId, estateIdsKey, fetchEmailRecipients]);
+  }, [open, plantationId, draft, emailEstateIdsKey, fetchEmailRecipients]);
 
   useEffect(() => {
     if (!open || !plantationId || !estateIdsKey) return undefined;
@@ -729,17 +770,40 @@ export default function CreatePlantationInvoiceModal({
       );
 
       if (sendEmail) {
+        const plantationWantsAttach =
+          plantationAttach.invoice || ((isFinal || isCreditNote) && plantationAttach.workSummary);
+        const estateWantsAny = Object.entries(selectedEstateContactIds).some(([eid, ids]) => {
+          if (!(ids || []).length) return false;
+          const a = estateAttach[eid] || {};
+          return Boolean(a.statement || ((isFinal || isCreditNote) && a.workSummary));
+        });
         const hasAny =
-          selectedPlantationContactIds.length > 0 ||
-          Object.values(selectedEstateContactIds).some((ids) => (ids || []).length > 0);
+          (selectedPlantationContactIds.length > 0 && plantationWantsAttach) || estateWantsAny;
         if (!hasAny) {
-          toast.warn('No bill recipients selected — email skipped');
+          toast.warn('No bill recipients / attachments selected — email skipped');
         } else {
           try {
             const emailResult = await sendInvoiceEmail({
               invoiceId: created.id,
-              plantationContactIds: selectedPlantationContactIds,
+              plantationContactIds: plantationWantsAttach ? selectedPlantationContactIds : [],
               estateContactIds: selectedEstateContactIds,
+              plantationAttachments: {
+                invoice: Boolean(plantationAttach.invoice),
+                workSummary: Boolean(isFinal || isCreditNote) && Boolean(plantationAttach.workSummary),
+              },
+              estateAttachments: Object.fromEntries(
+                Object.keys(selectedEstateContactIds).map((eid) => {
+                  const a = estateAttach[eid] || {};
+                  return [
+                    eid,
+                    {
+                      statement: Boolean(a.statement),
+                      workSummary:
+                        Boolean(isFinal || isCreditNote) && Boolean(a.workSummary),
+                    },
+                  ];
+                })
+              ),
             }).unwrap();
             if (emailResult?.skipped) {
               toast.warn(emailResult.warning || 'Email skipped');
@@ -1329,15 +1393,54 @@ export default function CreatePlantationInvoiceModal({
                     />
                     <span>
                       Email bill contacts after create
-                      {isFinal || isCreditNote
-                        ? ' (final/CN attaches work summaries)'
-                        : ''}
+                      {isFinal || isCreditNote ? ' — pick PDFs per group below' : ''}
                     </span>
                   </label>
                   {sendEmail ? (
                     <div className="inv-email-recipients__lists">
                       <div className="inv-email-recipients__group">
-                        <strong>Plantation</strong>
+                        <div className="inv-email-recipients__group-head">
+                          <strong title={plantationName || 'Plantation'}>
+                            {plantationName || 'Plantation'}
+                          </strong>
+                          <span className="inv-email-recipients__group-badge">Plantation</span>
+                        </div>
+                        <div className="inv-email-attach-opts">
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={plantationAttach.invoice}
+                              onChange={(e) =>
+                                setPlantationAttach((prev) => ({
+                                  ...prev,
+                                  invoice: e.target.checked,
+                                }))
+                              }
+                            />
+                            <span>Invoice PDF</span>
+                          </label>
+                          {isFinal || isCreditNote ? (
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={plantationAttach.workSummary}
+                                onChange={(e) =>
+                                  setPlantationAttach((prev) => ({
+                                    ...prev,
+                                    workSummary: e.target.checked,
+                                  }))
+                                }
+                              />
+                              <span>Work summary</span>
+                            </label>
+                          ) : null}
+                        </div>
+                        {!plantationAttach.invoice &&
+                        !(isFinal || isCreditNote ? plantationAttach.workSummary : false) ? (
+                          <p className="inv-email-recipients__empty">
+                            No attachments — plantation will not be emailed
+                          </p>
+                        ) : null}
                         {(emailRecipients?.plantationContacts || []).length === 0 ? (
                           <p className="inv-email-recipients__empty">
                             No bill-enabled plantation contacts
@@ -1367,47 +1470,105 @@ export default function CreatePlantationInvoiceModal({
                           </ul>
                         )}
                       </div>
-                      {(emailRecipients?.estates || []).map((est) => (
-                        <div key={est.estateId} className="inv-email-recipients__group">
-                          <strong>{est.estateName}</strong>
-                          {(est.contacts || []).length === 0 ? (
-                            <p className="inv-email-recipients__empty">
-                              No bill-enabled estate contacts
-                            </p>
-                          ) : (
-                            <ul className="inv-email-recipients__ul">
-                              {(est.contacts || []).map((c) => (
-                                <li key={`e-${est.estateId}-${c.id}`}>
-                                  <label>
-                                    <input
-                                      type="checkbox"
-                                      checked={(selectedEstateContactIds[est.estateId] || []).includes(
-                                        c.id
-                                      )}
-                                      onChange={(e) => {
-                                        setSelectedEstateContactIds((prev) => {
-                                          const cur = prev[est.estateId] || [];
-                                          const next = e.target.checked
-                                            ? [...cur, c.id]
-                                            : cur.filter((id) => id !== c.id);
-                                          return { ...prev, [est.estateId]: next };
-                                        });
-                                      }}
-                                    />
-                                    <span>
-                                      {[c.fullName, c.position, c.email].filter(Boolean).join(' · ')}
-                                    </span>
-                                  </label>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ))}
-                      <p className="inv-email-recipients__hint">
-                        Ticks apply to this send only — they do not change master bill contacts.
-                      </p>
+                      {(emailRecipients?.estates || []).map((est) => {
+                        const attach = estateAttach[est.estateId] || {
+                          statement: true,
+                          workSummary: true,
+                        };
+                        const estateAttachNone =
+                          !attach.statement &&
+                          !(isFinal || isCreditNote ? attach.workSummary : false);
+                        return (
+                          <div key={est.estateId} className="inv-email-recipients__group">
+                            <div className="inv-email-recipients__group-head">
+                              <strong title={est.estateName}>{est.estateName}</strong>
+                              <span className="inv-email-recipients__group-badge">Estate</span>
+                            </div>
+                            <div className="inv-email-attach-opts">
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(attach.statement)}
+                                  onChange={(e) =>
+                                    setEstateAttach((prev) => ({
+                                      ...prev,
+                                      [est.estateId]: {
+                                        ...(prev[est.estateId] || {}),
+                                        statement: e.target.checked,
+                                      },
+                                    }))
+                                  }
+                                />
+                                <span>Statement</span>
+                              </label>
+                              {isFinal || isCreditNote ? (
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(attach.workSummary)}
+                                    onChange={(e) =>
+                                      setEstateAttach((prev) => ({
+                                        ...prev,
+                                        [est.estateId]: {
+                                          ...(prev[est.estateId] || {}),
+                                          workSummary: e.target.checked,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                  <span>Work summary</span>
+                                </label>
+                              ) : null}
+                            </div>
+                            {estateAttachNone ? (
+                              <p className="inv-email-recipients__empty">
+                                No attachments — this estate will not be emailed
+                              </p>
+                            ) : null}
+                            {(est.contacts || []).length === 0 ? (
+                              <p className="inv-email-recipients__empty">
+                                No bill-enabled estate contacts
+                              </p>
+                            ) : (
+                              <ul className="inv-email-recipients__ul">
+                                {(est.contacts || []).map((c) => (
+                                  <li key={`e-${est.estateId}-${c.id}`}>
+                                    <label>
+                                      <input
+                                        type="checkbox"
+                                        checked={(
+                                          selectedEstateContactIds[est.estateId] || []
+                                        ).includes(c.id)}
+                                        onChange={(e) => {
+                                          setSelectedEstateContactIds((prev) => {
+                                            const cur = prev[est.estateId] || [];
+                                            const next = e.target.checked
+                                              ? [...cur, c.id]
+                                              : cur.filter((id) => id !== c.id);
+                                            return { ...prev, [est.estateId]: next };
+                                          });
+                                        }}
+                                      />
+                                      <span>
+                                        {[c.fullName, c.position, c.email]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                                      </span>
+                                    </label>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
+                  ) : null}
+                  {sendEmail ? (
+                    <p className="inv-email-recipients__hint">
+                      Choose people and which PDFs to attach. Untick both attachments for an estate to
+                      skip it. Does not change master bill contacts.
+                    </p>
                   ) : null}
                 </div>
               ) : null}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Bars } from 'react-loader-spinner';
-import { FiRefreshCw, FiRotateCcw } from 'react-icons/fi';
+import { FiRefreshCw, FiRotateCcw, FiX } from 'react-icons/fi';
 import {
   useListPlantationInvoiceEmailHistoryQuery,
   useRetryPlantationInvoiceEmailMutation,
@@ -39,6 +39,8 @@ const extractListData = (payload) => {
   return [];
 };
 
+const attachLabel = (a) => a?.filename || a?.kind || 'PDF';
+
 const TYPE_LABELS = {
   pre: 'Pre',
   post: 'Final',
@@ -60,6 +62,7 @@ export default function PlantationInvoiceEmailHistory() {
   const [search, setSearch] = useState('');
   const [searchApplied, setSearchApplied] = useState('');
   const [retryingId, setRetryingId] = useState(null);
+  const [attachPopup, setAttachPopup] = useState(null);
 
   const { data, isLoading, isFetching, refetch } = useListPlantationInvoiceEmailHistoryQuery({
     plantationId: plantationFilter || undefined,
@@ -207,6 +210,7 @@ export default function PlantationInvoiceEmailHistory() {
                 const typeLabel = TYPE_LABELS[row.invoiceType] || row.invoiceType || '-';
                 const canRetry = row.status === 'failed' || row.status === 'sent';
                 const busy = retryingId === row.id;
+                const extraCount = Math.max(0, attachments.length - 1);
                 return (
                   <tr key={row.id} className={row.status === 'failed' ? 'inv-email-row--failed' : ''}>
                     <td>{formatDateTime(row.sentAt)}</td>
@@ -233,11 +237,27 @@ export default function PlantationInvoiceEmailHistory() {
                       {attachments.length === 0 ? (
                         '-'
                       ) : (
-                        <ul className="inv-email-attach-list">
-                          {attachments.map((a, i) => (
-                            <li key={`${row.id}-a-${i}`}>{a.filename || a.kind || 'PDF'}</li>
-                          ))}
-                        </ul>
+                        <div className="inv-email-attach-cell">
+                          <span className="inv-email-attach-one" title={attachLabel(attachments[0])}>
+                            {attachLabel(attachments[0])}
+                          </span>
+                          {extraCount > 0 ? (
+                            <button
+                              type="button"
+                              className="inv-email-attach-more"
+                              onClick={() =>
+                                setAttachPopup({
+                                  invoiceNo: row.invoiceNo || `#${row.invoiceId}`,
+                                  recipient: row.recipientEmail,
+                                  estateName: row.estateName,
+                                  attachments,
+                                })
+                              }
+                            >
+                              +{extraCount} more · view
+                            </button>
+                          ) : null}
+                        </div>
                       )}
                     </td>
                     <td>
@@ -260,7 +280,8 @@ export default function PlantationInvoiceEmailHistory() {
                           onClick={() => handleRetry(row)}
                           title={row.status === 'failed' ? 'Retry failed send' : 'Resend'}
                         >
-                          <FiRotateCcw aria-hidden /> {busy ? 'Sending…' : row.status === 'failed' ? 'Retry' : 'Resend'}
+                          <FiRotateCcw aria-hidden />{' '}
+                          {busy ? 'Sending…' : row.status === 'failed' ? 'Retry' : 'Resend'}
                         </button>
                       ) : null}
                     </td>
@@ -278,6 +299,60 @@ export default function PlantationInvoiceEmailHistory() {
           )}
         </div>
       )}
+
+      {attachPopup ? (
+        <div
+          className="plantation-invoice-modal-overlay inv-email-attach-popup-overlay"
+          role="presentation"
+          onClick={() => setAttachPopup(null)}
+        >
+          <div
+            className="plantation-invoice-modal inv-email-attach-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inv-email-attach-popup-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="plantation-invoice-modal-header">
+              <div>
+                <h2 id="inv-email-attach-popup-title">Attachments</h2>
+                <p className="inv-email-attach-popup-meta">
+                  {attachPopup.invoiceNo}
+                  {attachPopup.recipient ? ` · ${attachPopup.recipient}` : ''}
+                  {attachPopup.estateName ? ` · ${attachPopup.estateName}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="plantation-invoice-modal-close"
+                onClick={() => setAttachPopup(null)}
+                aria-label="Close"
+              >
+                <FiX aria-hidden />
+              </button>
+            </header>
+            <div className="plantation-invoice-modal-body">
+              <ol className="inv-email-attach-popup-list">
+                {attachPopup.attachments.map((a, i) => (
+                  <li key={`popup-a-${i}`}>
+                    <span className="inv-email-attach-popup-name">{attachLabel(a)}</span>
+                    {a.kind ? <small>{a.kind}</small> : null}
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <footer className="plantation-invoice-modal-footer">
+              <button
+                type="button"
+                className="plantation-invoice-btn plantation-invoice-btn-secondary"
+                onClick={() => setAttachPopup(null)}
+              >
+                Close
+              </button>
+            </footer>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

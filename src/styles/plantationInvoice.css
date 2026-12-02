@@ -52,13 +52,13 @@
 }
 
 .plantation-invoice-modal--wide {
-  width: min(90vw, 1480px);
-  max-width: min(90vw, 1480px);
+  width: 95vw;
+  max-width: 95vw;
 }
 
 .plantation-invoice-modal--pre {
-  max-width: min(90vw, 1480px);
-  width: min(90vw, 1480px);
+  width: 95vw;
+  max-width: 95vw;
 }
 
 .plantation-invoice-modal-header {

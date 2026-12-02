@@ -279,6 +279,8 @@ function BoardLayout({
   endDate,
 }) {
   const workspace = useOpsReportWorkspace();
+  const setSidebar = workspace?.setSidebar;
+  const clearSidebar = workspace?.clearSidebar;
   const usesWorkspaceControls = Boolean(selectedReport?.opsWorkspace);
   const pilotPct = clampPct(summary.pctPilot);
   const opsPct = clampPct(summary.pctOps);
@@ -286,12 +288,12 @@ function BoardLayout({
 
   useEffect(() => {
     if (!selectedReport) {
-      workspace?.clearSidebar?.();
+      clearSidebar?.();
       return undefined;
     }
     if (usesWorkspaceControls) return undefined;
 
-    workspace?.setSidebar?.(
+    setSidebar?.(
       <div className="rds-ops-controls">
         <div className="rds-ops-controls-block rds-ops-controls-inline">
           <span className="rds-ops-controls-label">Period</span>
@@ -339,14 +341,15 @@ function BoardLayout({
         </div>
       </div>
     );
-    return () => workspace?.clearSidebar?.();
+    return () => clearSidebar?.();
   }, [
     selectedReport,
     usesWorkspaceControls,
     periodValue.startYmd,
     periodValue.endYmd,
     activePreset,
-    workspace,
+    setSidebar,
+    clearSidebar,
     setStartDate,
     setEndDate,
     setActivePreset,

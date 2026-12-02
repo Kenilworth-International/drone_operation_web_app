@@ -370,21 +370,33 @@ export function downloadPlantationInvoicePdf(invoice) {
     doc.rect(margin, y, pageWidth - margin * 2, 7, 'F');
     doc.setFontSize(8);
     doc.text(`VAT Registration No: ${vatNo}`, margin + 2, y + 5);
+    y += 10;
+  } else {
+    y += 2;
   }
 
-  const footerY = pageHeight - 12;
+  // Keep thank-you / emergency on-page below content (avoid absolute bottom clip in viewers).
+  const footerNeed = contactPhone ? 18 : 14;
+  let footerY = y + 12;
+  if (footerY + footerNeed > pageHeight - 8) {
+    doc.addPage();
+    footerY = margin + 10;
+  } else {
+    const pinned = pageHeight - (contactPhone ? 18 : 14);
+    if (pinned >= footerY) footerY = pinned;
+  }
   doc.setDrawColor(203, 213, 225);
-  doc.line(margin, footerY - 4, pageWidth - margin, footerY - 4);
+  doc.line(margin, footerY - 6, pageWidth - margin, footerY - 6);
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(10);
   doc.setTextColor(71, 85, 105);
-  doc.text('Thank you for doing business with us.', pageWidth / 2, footerY - (contactPhone ? 4 : 0), {
+  doc.text('Thank you for doing business with us.', pageWidth / 2, footerY, {
     align: 'center',
   });
   if (contactPhone) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.text(`Emergency contact: ${contactPhone}`, pageWidth / 2, footerY + 1, { align: 'center' });
+    doc.text(`Emergency contact: ${contactPhone}`, pageWidth / 2, footerY + 5, { align: 'center' });
   }
 
   const safeNo = String(invoice.invoice_no || 'invoice').replace(/[^\w-]+/g, '_');
@@ -486,14 +498,18 @@ export function downloadEstateStatementPdf(statement) {
 
   y = Math.max(rowY, partiesY + 5 + estateNames.length * 4, metaY + 16) + 4;
 
-  const lineRows = buildInvoiceLineTableRows(statement.line_items);
+  // Estate statement is not a pre-invoice — no Plans column (activity + description + Ha/rate/amount).
+  const lineRows = buildInvoiceLineTableRows(statement.line_items, {
+    showPlans: false,
+    showDate: false,
+  });
   const [lineW0, lineW1, lineW2, lineW3, lineW4] = splitTableWidths(
     tableWidth,
-    [0.44, 0.12, 0.14, 0.15, 0.15]
+    [0.28, 0.3, 0.14, 0.14, 0.14]
   );
 
   autoTable(doc, {
-    head: [['ACTIVITY', 'PLANS', 'Ha', 'Rate (per Ha)', 'AMOUNT']],
+    head: [['ACTIVITY', 'DESCRIPTION', 'Ha', 'Rate (per Ha)', 'AMOUNT']],
     body: lineRows,
     startY: y,
     tableWidth,
@@ -508,7 +524,7 @@ export function downloadEstateStatementPdf(statement) {
     },
     columnStyles: {
       0: { cellWidth: lineW0, halign: 'left' },
-      1: { halign: 'right', cellWidth: lineW1 },
+      1: { cellWidth: lineW1, halign: 'left' },
       2: { halign: 'right', cellWidth: lineW2 },
       3: { halign: 'right', cellWidth: lineW3 },
       4: { halign: 'right', cellWidth: lineW4 },
@@ -552,13 +568,27 @@ export function downloadEstateStatementPdf(statement) {
   doc.text('STATUS: Not an invoice', colMid + 4, ty);
   doc.setTextColor(0, 0, 0);
 
-  const footerY = pageHeight - 12;
+  const afterY = Math.max(y + noticeLines.length * 3.5, ty);
+  const stmtPhone = invoiceContactPhone(statement);
+  let footerY = afterY + 12;
+  if (footerY + (stmtPhone ? 18 : 14) > pageHeight - 8) {
+    doc.addPage();
+    footerY = margin + 10;
+  } else {
+    const pinned = pageHeight - (stmtPhone ? 18 : 14);
+    if (pinned >= footerY) footerY = pinned;
+  }
   doc.setDrawColor(203, 213, 225);
-  doc.line(margin, footerY - 4, pageWidth - margin, footerY - 4);
+  doc.line(margin, footerY - 6, pageWidth - margin, footerY - 6);
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
   doc.text('Estate statement · not a tax invoice', pageWidth / 2, footerY, { align: 'center' });
+  if (stmtPhone) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`Emergency contact: ${stmtPhone}`, pageWidth / 2, footerY + 5, { align: 'center' });
+  }
 
   const plantation = String(statement.plantation_name || 'estate')
     .replace(/[^\w-]+/g, '_')

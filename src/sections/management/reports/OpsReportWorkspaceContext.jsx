@@ -10,9 +10,12 @@ export function OpsReportWorkspaceProvider({ children }) {
   }, []);
 
   const clearSidebar = useCallback(() => {
-    setSidebarState(null);
+    // Avoid re-renders (and effect loops) when already cleared
+    setSidebarState((prev) => (prev == null ? prev : null));
   }, []);
 
+  // Keep setters out of the object that changes when sidebar updates so
+  // consumers can safely depend on setSidebar/clearSidebar in effects.
   const value = useMemo(
     () => ({ sidebar, setSidebar, clearSidebar }),
     [sidebar, setSidebar, clearSidebar]
