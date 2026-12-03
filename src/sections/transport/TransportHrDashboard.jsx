@@ -50,15 +50,30 @@ import FuelPricesModal from './FuelPricesModal';
 import { formatDriverArrivalTimeForInput, formatApiDateYmd, formatTransportTimeDisplay, getColomboYmd } from '../../utils/transportAssignment';
 import '../../styles/transportHrDashboard.css';
 
-/** API / static hosts to try when mobile uploaded to a different environment than HR. */
+/**
+ * Single API environment for HR media:
+ * - local `npm run start:dev` / build:dev → DEV API
+ * - local `npm run start:prod` / build:prod → PROD API
+ * Do not mix hosts; transport uploads must match this same environment.
+ */
+function getMaintenanceEnvApiBase() {
+  const env = process.env.REACT_APP_ENV;
+  if (env === 'production') return 'https://dsms-web-api.kenilworthinternational.com';
+  if (env === 'development') return 'https://dsms-web-api-dev.kenilworthinternational.com';
+  const fromProxy = String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/+$/, '');
+  if (fromProxy) return fromProxy;
+  const fromConfig = String(getNodeBackendUrl() || '').replace(/\/+$/, '');
+  if (fromConfig) return fromConfig;
+  return 'https://dsms-web-api-dev.kenilworthinternational.com';
+}
+
 function getMaintenanceApiBases() {
+  const envBase = getMaintenanceEnvApiBase();
   const bases = [
-    String(process.env.REACT_APP_NODE_API_PROXY || '').replace(/\/+$/, ''),
-    'https://dsms-web-api-dev.kenilworthinternational.com',
-    'https://dsms-web-api.kenilworthinternational.com',
-    String(getNodeBackendUrl() || '').replace(/\/+$/, ''),
+    '', // same-origin CRA proxy → REACT_APP_NODE_API_PROXY for this env
     typeof window !== 'undefined' ? window.location.origin : '',
-    '', // same-origin CRA proxy
+    String(getNodeBackendUrl() || '').replace(/\/+$/, ''),
+    envBase,
   ];
   return [...new Set(bases.map((b) => String(b || '').trim()))];
 }
@@ -77,8 +92,9 @@ function maintenanceImageBasename(value) {
 function expandMaintenanceFilenameCandidates(fileName) {
   const safe = maintenanceImageBasename(fileName);
   if (!safe || !/\.(jpg|jpeg|png|webp|gif|pdf)$/i.test(safe)) return [];
+  const hosts = getMaintenanceApiBases();
   const out = [];
-  for (const host of getMaintenanceApiBases()) {
+  for (const host of hosts) {
     for (const folder of MAINTENANCE_UPLOAD_FOLDERS) {
       out.push(`${host}${folder}/${safe}`);
     }
@@ -789,6 +805,19 @@ function TransportHrDashboard() {
   };
 
   const openMaintenanceImagePreview = async (row, type, title) => {
+    const direct =
+      type === 'damage'
+        ? (row?.image_url || row?.image)
+        : type === 'bill'
+          ? (row?.image_2_url || row?.image_2)
+          : (row?.payment_image_url || row?.payment_image);
+    const directText = String(direct || '').trim();
+    // Mobile may still have left a data URI in rare legacy rows — show immediately.
+    if (directText.startsWith('data:')) {
+      openImagePreview([directText], title, { fileName: null });
+      return;
+    }
+
     const fallbackUrls = resolveMaintenanceImageCandidates(row, type);
     const requestId = Number(row?.id);
     const kind = maintenanceMediaKind(type);
@@ -804,7 +833,8 @@ function TransportHrDashboard() {
       return;
     }
 
-    openImagePreview(fallbackUrls, title, { loading: true, fileName });
+    // Authenticated media first (empty urls so we don't flash broken <img> while loading).
+    openImagePreview([], title, { loading: true, fileName });
     const token = getToken();
     const bases = getMaintenanceApiBases();
     for (const base of bases) {
@@ -820,9 +850,13 @@ function TransportHrDashboard() {
         if (contentType.includes('application/json') || contentType.includes('text/html')) continue;
         const blob = await res.blob();
         if (!blob || blob.size < 32) continue;
-        if (!(contentType.startsWith('image/') || contentType.includes('pdf') || contentType.includes('octet-stream'))) {
-          continue;
-        }
+        const typeOk =
+          contentType.startsWith('image/') ||
+          contentType.includes('pdf') ||
+          contentType.includes('octet-stream') ||
+          /^image\//i.test(blob.type) ||
+          blob.type === 'application/pdf';
+        if (!typeOk) continue;
         const objectUrl = URL.createObjectURL(blob);
         openImagePreview(fallbackUrls, title, { objectUrl, loading: false, fileName });
         return;
@@ -908,9 +942,11 @@ function TransportHrDashboard() {
               <p style={{ marginTop: 10, color: '#b91c1c', fontWeight: 600 }}>
                 Image not found
                 {imagePreview.fileName ? ` (${imagePreview.fileName})` : ''}.
-                {' '}Tried authenticated media and static folders on both API environments.
-                Confirm the transport app uploaded to the same environment and the file exists under
-                uploads/maintenance_requests (or uploads/vehicle_day).
+                {' '}This HR session uses the{' '}
+                {process.env.REACT_APP_ENV === 'production' ? 'production' : 'development'} API.
+                {' '}Open HR against the same environment the transport app uploaded to
+                (dev↔dev or prod↔prod). File must exist under that API’s
+                uploads/maintenance_requests.
               </p>
             ) : null}
           </div>
