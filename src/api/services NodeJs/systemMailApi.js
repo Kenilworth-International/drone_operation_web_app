@@ -77,6 +77,14 @@ export const systemMailApi = baseApi.injectEndpoints({
     uploadSystemMailFooterImage: builder.mutation({
       queryFn: async (formData) => postForm('/api/system-mail/footers/upload-image', formData),
     }),
+    listSystemMailFunctions: builder.query({
+      queryFn: async () => get('/api/system-mail/functions'),
+      providesTags: ['SystemMailFunctions'],
+    }),
+    updateSystemMailFunction: builder.mutation({
+      queryFn: async (body) => post('/api/system-mail/functions/update', body),
+      invalidatesTags: ['SystemMailFunctions', 'PlanOpsEmails'],
+    }),
   }),
 });
 
@@ -93,4 +101,6 @@ export const {
   useUpdateSystemMailFooterMutation,
   useDeactivateSystemMailFooterMutation,
   useUploadSystemMailFooterImageMutation,
+  useListSystemMailFunctionsQuery,
+  useUpdateSystemMailFunctionMutation,
 } = systemMailApi;

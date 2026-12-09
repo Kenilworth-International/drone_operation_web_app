@@ -229,8 +229,9 @@ const navbarCategories = [
     children: [
       { path: '/home/fleet', label: 'Resource Allocation', icon: FaCogs },
       { path: '/home/accident-reports', label: 'Incident Reports', icon: FaFileAlt },
+      { path: '/home/workshop-approvals', label: 'Workshop Approvals', icon: FaClipboardList },
       { path: '/home/workshop', label: 'Workshop', icon: FaWrench },
-      { path: '/home/workshop-inventory', label: 'Workshop Inventory', icon: FaBoxes },
+      { path: '/home/workshop-inventory', label: 'Workshop Store', icon: FaBoxes },
       { path: '/home/stock-assets/transfers/request', label: 'Asset Request', icon: FaFileInvoice },
     ],
   },

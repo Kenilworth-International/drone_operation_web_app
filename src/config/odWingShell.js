@@ -15,6 +15,7 @@ const OD_WORKFLOW_PATH_PREFIXES = [
   '/home/droneUnlockingQueue',
   '/home/opsAsign',
   '/home/dayEndProcess',
+  '/home/opsMailHistory',
   '/home/opsroomPlanCalendar',
   '/home/todayPlans',
   '/home/emergencyMoving',

@@ -754,14 +754,28 @@
 .dep-plan-row-status--cancelled { background: var(--dc-red); }
 .dep-plan-row-status--noteam    { background: #f59e0b; }
 
-/* Dir-Ops toggle — always visible on each plan */
+/* Completed + ops email: 2 stacked rows */
 .dep-plan-dirops {
   padding: 4px 12px 8px 14px;
   background: transparent;
   border-bottom: none;
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dep-plan-dirops-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
-  justify-content: space-between;
+  column-gap: 8px;
+  min-width: 0;
+}
+.dep-plan-dirops-col--email {
+  align-items: center;
+}
+.dep-plan-dirops-col > .dep-sw,
+.dep-plan-dirops-col > .dep-plan-email-send {
+  justify-self: center;
 }
 .dep-plan-dirops-label {
   font-size: 10px;
@@ -772,6 +786,51 @@
   font-weight: 600;
   color: #b45309;
   font-size: 9px;
+}
+.dep-plan-email-status {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.dep-plan-email-status--idle {
+  color: #94a3b8;
+}
+.dep-plan-email-status--pending {
+  color: #b45309;
+}
+.dep-plan-email-status--sent {
+  color: #15803d;
+}
+.dep-plan-email-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1;
+}
+.dep-plan-email-send:hover:not(:disabled) {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+.dep-plan-email-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dep-plan-email-send svg {
+  font-size: 8px;
+  width: 8px;
+  height: 8px;
 }
 .dep-plan-alerts {
   display: flex;
@@ -831,8 +890,8 @@
   height: 0;
 }
 .dep-sw-track {
-  width: 34px;
-  height: 18px;
+  width: 22px;
+  height: 12px;
   background: #d1d5db;
   border-radius: 99px;
   transition: background 0.2s;
@@ -843,16 +902,16 @@
 .dep-sw input:disabled + .dep-sw-track { opacity: 0.45; cursor: not-allowed; }
 .dep-sw-thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
+  top: 1.5px;
+  left: 1.5px;
+  width: 9px;
+  height: 9px;
   background: #fff;
   border-radius: 50%;
   transition: transform 0.2s;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.25);
 }
-.dep-sw input:checked + .dep-sw-track .dep-sw-thumb { transform: translateX(16px); }
+.dep-sw input:checked + .dep-sw-track .dep-sw-thumb { transform: translateX(10px); }
 
 .dep-plan-row-date {
   font-size: 11px;

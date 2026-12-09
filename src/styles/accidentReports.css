@@ -1305,3 +1305,17 @@
   background: #5a6268;
 }
 
+.accidentreports-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.accidentreports-toggle-label input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+

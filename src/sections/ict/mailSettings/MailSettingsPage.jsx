@@ -20,6 +20,7 @@ import '../../../styles/authControls.css';
 import '../appVersions/appVersionManagement.css';
 import './mailSettings.css';
 import MailFooterBuilder from './MailFooterBuilder';
+import EmailFunctionsPanel from './EmailFunctionsPanel';
 import {
   emptyLayout,
   footerHtmlForPreview,
@@ -231,7 +232,8 @@ function ProfilesPanel() {
         <div>
           <h3 className="ict-dev-section-title">SMTP profiles</h3>
           <p className="mail-settings-toolbar-hint">
-            Payroll uses payroll@… · invoices use finance_reports@… (set under Email structures).
+            Payroll uses payroll@… · invoices use finance_reports@… · Day End ops notices use
+            operationsroom@… (set under Email structures).
           </p>
         </div>
         <button type="button" className="avm-btn avm-btn-primary" onClick={openCreate}>
@@ -1378,12 +1380,23 @@ export default function MailSettingsPage() {
         >
           Footers
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`auth-controls-tab${tab === 'functions' ? ' active' : ''}`}
+          aria-selected={tab === 'functions'}
+          onClick={() => setTab('functions')}
+        >
+          Email functions
+        </button>
       </div>
 
       {tab === 'profiles' ? (
         <ProfilesPanel />
       ) : tab === 'footers' ? (
         <FootersPanel />
+      ) : tab === 'functions' ? (
+        <EmailFunctionsPanel />
       ) : (
         <TemplatesPanel />
       )}

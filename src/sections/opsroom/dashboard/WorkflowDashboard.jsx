@@ -577,6 +577,13 @@ const WorkflowDashboard = () => {
       icon: FaCarSide,
       featureCode: FEATURE_CODES.WORKFLOW_QUICK_CHANGE_VEHICLE_DRIVER,
     },
+    {
+      label: 'Ops mail history',
+      description: 'Plan completion emails',
+      path: '/home/opsMailHistory',
+      icon: FaEnvelope,
+      featureCode: FEATURE_CODES.WORKFLOW_QUICK_OPS_MAIL_HISTORY,
+    },
   ];
 
   return (

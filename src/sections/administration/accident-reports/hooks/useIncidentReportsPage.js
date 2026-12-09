@@ -31,6 +31,7 @@ const EMPTY_ACTION_FORM = {
   findings: '',
   suspected_fault: '',
   who_at_fault: '',
+  open_inquiry: false,
 };
 
 function getCurrentUserId() {
@@ -262,8 +263,13 @@ export function useIncidentReportsPage() {
             technician_id: parseInt(actionForm.technician_id, 10),
             approval_suggestions: actionForm.description,
             scheduled_date: actionForm.scheduled_date,
+            open_inquiry: Boolean(actionForm.open_inquiry),
           }).unwrap();
-          setMessage('Incident approved and sent to technician.');
+          setMessage(
+            actionForm.open_inquiry
+              ? 'Sent to workshop for estimate and inquiry opened.'
+              : 'Sent to workshop for estimate.'
+          );
           setMessageType('success');
         }
 

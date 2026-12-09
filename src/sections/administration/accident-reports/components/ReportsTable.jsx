@@ -2,10 +2,6 @@ import React from 'react';
 import {
   FaBan,
   FaWrench,
-  FaSearch,
-  FaClipboardList,
-  FaCheckCircle,
-  FaFileAlt,
 } from 'react-icons/fa';
 import {
   formatDate,
@@ -113,62 +109,12 @@ export default function ReportsTable({
                               <FaBan />
                             </button>
                           ) : null}
-                          {actions.includes('recommend_investigation') ? (
-                            <button
-                              type="button"
-                              className="accidentreports-icon-btn accidentreports-icon-btn--accent"
-                              onClick={() => onAction(report, 'recommend_investigation')}
-                              title="Open investigation case"
-                            >
-                              <FaSearch />
-                            </button>
-                          ) : null}
-                          {actions.includes('start_investigation') ? (
-                            <button
-                              type="button"
-                              className="accidentreports-icon-btn accidentreports-icon-btn--accent"
-                              onClick={() => onAction(report, 'start_investigation')}
-                              title="Start investigation"
-                            >
-                              <FaSearch />
-                            </button>
-                          ) : null}
-                          {actions.includes('investigation_notes') ? (
-                            <button
-                              type="button"
-                              className="accidentreports-icon-btn"
-                              onClick={() => onAction(report, 'investigation_notes')}
-                              title="Investigation notes"
-                            >
-                              <FaFileAlt />
-                            </button>
-                          ) : null}
-                          {actions.includes('submit_review') ? (
-                            <button
-                              type="button"
-                              className="accidentreports-icon-btn"
-                              onClick={() => onAction(report, 'submit_review')}
-                              title="Submit for review"
-                            >
-                              <FaClipboardList />
-                            </button>
-                          ) : null}
-                          {actions.includes('complete_investigation') ? (
-                            <button
-                              type="button"
-                              className="accidentreports-icon-btn accidentreports-icon-btn--ok"
-                              onClick={() => onAction(report, 'complete_investigation')}
-                              title="Complete investigation"
-                            >
-                              <FaCheckCircle />
-                            </button>
-                          ) : null}
                           {actions.includes('approve') ? (
                             <button
                               type="button"
                               className="accidentreports-icon-btn accidentreports-icon-btn--ok"
                               onClick={() => onAction(report, 'approve')}
-                              title="Approve for technician"
+                              title="Add to workshop (estimate)"
                             >
                               <FaWrench />
                             </button>

@@ -64,6 +64,7 @@ import TodayPlans from './sections/opsroom/today-plans/TodayPlans';
 import EmergencyMoving from './sections/opsroom/emergency/EmergencyMoving';
 import FieldSizeAdjustments from './sections/opsroom/fieldSizeAdjustments/FieldSizeAdjustments';
 import ChangeVehicleDriver from './sections/opsroom/changeVehicleDriver/ChangeVehicleDriver';
+import OpsMailHistory from './sections/opsroom/mail/OpsMailHistory';
 import HrmDashboard from './sections/hr&admin/dashboard/HrmDashboard';
 import HrmInvestigationsPage, {
   HrmInvestigationDetailPage,
@@ -83,6 +84,7 @@ import EmployeeKpiDashboard from './sections/hr&admin/kpi/EmployeeKpiDashboard';
 import SmartKpiTemplatesPage from './sections/hr&admin/kpi/SmartKpiTemplatesPage';
 import ResourceAllocation from './sections/administration/resource-allocation/ResourceAllocation';
 import AccidentReports from './sections/administration/accident-reports/AccidentReports';
+import WorkshopEstimateApprovals from './sections/administration/WorkshopEstimateApprovals';
 import Workshop from './sections/administration/Workshop';
 import WorkshopInventoryPage from './sections/administration/WorkshopInventory';
 import WorkshopAccidentReportPage from './sections/administration/WorkshopAccidentReportPage';
@@ -524,6 +526,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <DayEndProcess />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="opsMailHistory"
+            element={
+              <ProtectedRoute>
+                <OpsMailHistory />
               </ProtectedRoute>
             }
           />
@@ -1008,6 +1018,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <AccidentReports />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="workshop-approvals"
+            element={
+              <ProtectedRoute>
+                <WorkshopEstimateApprovals />
               </ProtectedRoute>
             }
           />

@@ -6,6 +6,7 @@ import {
   useSaveWorkshopAccidentReportMutation,
   useSubmitWorkshopAccidentReportMutation,
 } from '../../api/services NodeJs/investigationWorkflowApi';
+import { useSubmitWorkshopEstimateMutation } from '../../api/services NodeJs/workshopEstimateApprovalsApi';
 import { withCurrentWingSearch } from '../../config/wingRouteGuard';
 import { getResourceUrl } from './accident-reports/utils/media';
 import WorkshopAccidentReportPrint from '../hr&admin/investigations/print/WorkshopAccidentReportPrint';
@@ -137,6 +138,7 @@ export default function WorkshopAccidentReportPage() {
   const { data: report, isLoading, refetch } = useGetWorkshopAccidentReportByIdQuery(id, { skip: !id });
   const [saveReport, { isLoading: saving }] = useSaveWorkshopAccidentReportMutation();
   const [submitReport, { isLoading: submitting }] = useSubmitWorkshopAccidentReportMutation();
+  const [submitEstimate, { isLoading: submittingEstimate }] = useSubmitWorkshopEstimateMutation();
 
   const [section, setSection] = useState(1);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -147,6 +149,9 @@ export default function WorkshopAccidentReportPage() {
   const viewOnly = new URLSearchParams(location.search).get('view') === '1';
   const submitted = report?.status === 'submitted';
   const readOnly = viewOnly || submitted;
+  const workshopPhase = String(report?.workshop_phase || '').toLowerCase();
+  const estimateApproved = workshopPhase === 'repair' || workshopPhase === 'done';
+  const awaitingEstimateApproval = workshopPhase === 'awaiting_approval';
 
   useEffect(() => {
     if (!report) return;
@@ -168,6 +173,12 @@ export default function WorkshopAccidentReportPage() {
     }
   }, [report]);
 
+  useEffect(() => {
+    if (!estimateApproved && section === 4) {
+      setSection(3);
+    }
+  }, [estimateApproved, section]);
+
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const buildPayload = () => ({
@@ -185,10 +196,41 @@ export default function WorkshopAccidentReportPage() {
     }
   };
 
+  const handleSubmitEstimate = async () => {
+    const userId = getUserId();
+    if (!userId) {
+      setMessage('Please sign in again.');
+      return;
+    }
+    const maintenanceId = report?.maintenance_id;
+    if (!maintenanceId) {
+      setMessage('No maintenance job linked — cannot submit estimate.');
+      return;
+    }
+    try {
+      await saveReport({ id, ...buildPayload() }).unwrap();
+      await submitEstimate({
+        maintenance_id: Number(maintenanceId),
+        workshop_report_id: Number(id),
+        submitted_by: userId,
+      }).unwrap();
+      setMessage('Estimate submitted for Fleet approval. Repair unlocks after approval.');
+      setSection(3);
+      refetch();
+    } catch (err) {
+      setMessage(err?.data?.message || err?.message || 'Estimate submit failed.');
+    }
+  };
+
   const handleSubmit = async () => {
     const userId = getUserId();
     if (!userId) {
       setMessage('Please sign in again.');
+      return;
+    }
+    if (!estimateApproved) {
+      setMessage('Practical check is available only after the estimate is approved by Fleet.');
+      setSection(3);
       return;
     }
     if (form.practical_check_done !== 'yes') {
@@ -205,12 +247,17 @@ export default function WorkshopAccidentReportPage() {
     }
   };
 
-  const sections = useMemo(() => [
-    { n: 1, title: '1 · Verify pilot & aircraft' },
-    { n: 2, title: '2 · Inspection & parts' },
-    { n: 3, title: '3 · Loss, value & directions' },
-    { n: 4, title: '4 · Practical check' },
-  ], []);
+  const sections = useMemo(() => {
+    const base = [
+      { n: 1, title: '1 · Verify pilot & aircraft' },
+      { n: 2, title: '2 · Inspection & parts' },
+      { n: 3, title: '3 · Loss, value & directions' },
+    ];
+    if (estimateApproved) {
+      base.push({ n: 4, title: '4 · Practical check' });
+    }
+    return base;
+  }, [estimateApproved]);
 
   if (isLoading) {
     return <div className="maintenance-container-maintenance">Loading workshop accident report…</div>;
@@ -250,20 +297,36 @@ export default function WorkshopAccidentReportPage() {
           </button>
           {!readOnly ? (
             <>
-              <button type="button" className="maintenance-button-secondary-maintenance" onClick={handleSave} disabled={saving || submitting} aria-busy={saving}>
+              <button type="button" className="maintenance-button-secondary-maintenance" onClick={handleSave} disabled={saving || submitting || submittingEstimate} aria-busy={saving}>
                 {saving ? (
                   <>
                     <FaSpinner className="workshop-btn-spinner" aria-hidden /> Saving…
                   </>
                 ) : 'Save draft'}
               </button>
-              <button type="button" className="maintenance-button-primary-maintenance" onClick={handleSubmit} disabled={submitting || saving} aria-busy={submitting}>
-                {submitting ? (
+              <button
+                type="button"
+                className="maintenance-button-primary-maintenance"
+                onClick={handleSubmitEstimate}
+                disabled={submittingEstimate || saving || submitting}
+                aria-busy={submittingEstimate}
+                title="Send inspection / parts / loss value for Fleet approval"
+              >
+                {submittingEstimate ? (
                   <>
-                    <FaSpinner className="workshop-btn-spinner" aria-hidden /> Submitting…
+                    <FaSpinner className="workshop-btn-spinner" aria-hidden /> Submitting estimate…
                   </>
-                ) : 'Submit'}
+                ) : 'Submit estimate'}
               </button>
+              {estimateApproved ? (
+                <button type="button" className="maintenance-button-secondary-maintenance" onClick={handleSubmit} disabled={submitting || saving || submittingEstimate} aria-busy={submitting}>
+                  {submitting ? (
+                    <>
+                      <FaSpinner className="workshop-btn-spinner" aria-hidden /> Submitting…
+                    </>
+                  ) : 'Submit to HR'}
+                </button>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -282,6 +345,14 @@ export default function WorkshopAccidentReportPage() {
       ) : null}
 
       <IncidentSnapshot incident={report.incident} />
+
+      {!estimateApproved ? (
+        <div className="maintenance-feedback-maintenance warning">
+          {awaitingEstimateApproval
+            ? 'Estimate is awaiting Fleet approval. Step 4 · Practical check unlocks after approval.'
+            : 'Complete steps 1–3 and submit the estimate. Step 4 · Practical check appears after Fleet approves the estimate.'}
+        </div>
+      ) : null}
 
       <div className="war-tabs">
         {sections.map((s) => (
@@ -492,7 +563,7 @@ export default function WorkshopAccidentReportPage() {
           </div>
         )}
 
-        {section === 4 && (
+        {section === 4 && estimateApproved && (
           <div className="war-stack">
             <p className="war-hint">
               After the practical inspection is finished, mark it complete. Pre-flight checklist

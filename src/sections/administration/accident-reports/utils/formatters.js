@@ -74,7 +74,7 @@ export function getActionStatus(report) {
     case 'approved':
       return {
         key: 'approved',
-        label: inquiry ? `Approved · #${inquiry.id}` : 'Approved',
+        label: inquiry ? `Workshop estimate · #${inquiry.id}` : 'Workshop estimate',
       };
     case 'in_repair':
       return {
@@ -96,15 +96,11 @@ export function getAvailableActions(report) {
     return actions;
   }
 
-  const canRecommend = !hasOpenInquiry(report);
-
-  // Fleet no longer runs investigation — recommend to HR instead (once)
+  // Single workshop action: Add to workshop (estimate) + optional inquiry toggle in modal.
+  // No separate "go to inquiries" / recommend button in Status.
   if (stage === 'pending' || stage === 'investigating' || stage === 'review') {
     actions.push('decline');
-    if (canRecommend) actions.push('recommend_investigation');
     actions.push('approve');
-  } else if (stage === 'approved' || stage === 'in_repair') {
-    if (canRecommend) actions.push('recommend_investigation');
   }
 
   return actions;

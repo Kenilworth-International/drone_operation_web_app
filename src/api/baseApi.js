@@ -70,7 +70,7 @@ export const baseApi = createApi({
     // Stock and Assets Management
     'Suppliers', 'MainCategories', 'SubCategories', 'InventoryItems',
     // Finance
-    'Brokers', 'PilotRevenue', 'DefaultValues', 'PlantationInvoices', 'PlantationInvoicePayments', 'PlantationInvoiceEmails', 'FinanceDashboard',
+    'Brokers', 'PilotRevenue', 'DefaultValues', 'PlantationInvoices', 'PlantationInvoicePayments', 'PlantationInvoiceEmails', 'PlanOpsEmails', 'FinanceDashboard',
     // Dropdowns
     'Sectors', 'Crops', 'MissionTypes', 'TimeSlots', 'ChemicalTypes', 'Stages',
     // Notifications
@@ -106,7 +106,7 @@ export const baseApi = createApi({
     'MaintenanceVouchers', 'PurchaseOrderVouchers', 'PurchaseOrderRefunds', 'VoucherPayments',
     'PayrollComponents', 'PayrollSchemes', 'PayrollAssignments', 'PayrollStatutory',
     'PayrollMail', 'PayrollPeriods', 'PayrollPayslips',
-    'BillContacts', 'SystemMailProfiles', 'SystemMailTemplates',
+    'BillContacts', 'SystemMailProfiles', 'SystemMailTemplates', 'SystemMailFooters', 'SystemMailFunctions',
     'VehicleApp', 'PoolVehicleTasks',
     'EmpOrgStructure',
     'SystemMaintenance',
@@ -115,6 +115,7 @@ export const baseApi = createApi({
     'FeaturePermissions', 'FeatureDefinitions', 'GroupedPermissions', 'MyPermissions',
     'JobRoles', 'FeatureEligibleUsers', 'UserFeaturePermissions',
     'Maintenance', 'AccidentReports', 'Technicians',
+    'WorkshopEstimateApprovals', 'WorkshopStore',
     'WorkshopInventory', 'InvestigationRecommendations', 'HrInvestigations', 'WorkshopAccidentReports',
     'StockTransfers', 'CentralStoreRequests',
   ],

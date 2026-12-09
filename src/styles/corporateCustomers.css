@@ -84,6 +84,29 @@
   color: #c5221f;
 }
 
+.cc-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 140px;
+  padding: 24px 12px;
+  color: #5f6368;
+}
+
+.cc-loading--compact {
+  min-height: 72px;
+  padding: 12px 8px;
+}
+
+.cc-loading__label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5f6368;
+}
+
 .cc-table-wrap {
   flex: 1 1 0;
   min-height: 0;
@@ -713,7 +736,7 @@
 .cc-bill-contacts__add {
   display: grid;
   /* minmax(0, …) so columns can shrink; last cols auto so Add is never clipped */
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) auto auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) auto auto auto;
   gap: 10px;
   align-items: center;
 }

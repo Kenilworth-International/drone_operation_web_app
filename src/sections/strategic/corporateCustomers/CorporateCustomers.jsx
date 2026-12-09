@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FaSearch, FaBuilding } from 'react-icons/fa';
+import { Bars } from 'react-loader-spinner';
 import { Link, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
@@ -359,7 +360,12 @@ function CorporateCustomers() {
       </header>
 
       <div className="cc-body">
-        {isLoading && <p className="cc-status">Loading plantations…</p>}
+        {isLoading && (
+          <div className="cc-loading" role="status" aria-live="polite">
+            <Bars height={44} width={44} color="#0f766e" ariaLabel="loading" visible />
+            <p className="cc-loading__label">Loading plantations…</p>
+          </div>
+        )}
         {isError && (
           <p className="cc-status cc-status--error">Could not load plantations. Check API and migration.</p>
         )}

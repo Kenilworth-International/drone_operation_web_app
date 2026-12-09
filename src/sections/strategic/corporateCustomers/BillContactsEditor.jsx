@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FaCopy, FaPlus, FaSave, FaTrash } from 'react-icons/fa';
+import { Bars } from 'react-loader-spinner';
 import { toast } from 'react-toastify';
 import {
   useListPlantationBillContactsQuery,
@@ -17,7 +18,22 @@ import {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
-const EMPTY_DRAFT = { fullName: '', position: '', email: '', billEnabled: true };
+function CcLoading({ label = 'Loading…', compact = false }) {
+  return (
+    <div className={`cc-loading${compact ? ' cc-loading--compact' : ''}`} role="status" aria-live="polite">
+      <Bars
+        height={compact ? 28 : 40}
+        width={compact ? 28 : 40}
+        color="#0f766e"
+        ariaLabel="loading"
+        visible
+      />
+      {label ? <p className="cc-loading__label">{label}</p> : null}
+    </div>
+  );
+}
+
+const EMPTY_DRAFT = { fullName: '', position: '', email: '', billEnabled: true, opsEnabled: false };
 
 function normalizeEmail(value) {
   return String(value || '')
@@ -31,6 +47,7 @@ function ContactRows({
   onSave,
   onDelete,
   onToggleBill,
+  onToggleOps,
   hint,
   beforeAdd,
 }) {
@@ -50,6 +67,7 @@ function ContactRows({
         position: draft.position,
         email,
         billEnabled: draft.billEnabled,
+        opsEnabled: draft.opsEnabled,
       });
       setDraft(EMPTY_DRAFT);
       setError('');
@@ -64,8 +82,9 @@ function ContactRows({
         <p className="cc-emails-editor__hint">
           {hint || (
             <>
-              Add plantation bill contacts. Only contacts with <strong>Bill</strong> enabled are used
-              when sending invoice emails (modal can uncheck for a single send).
+              Add plantation contacts. <strong>Bill</strong> is used for invoice emails;{' '}
+              <strong>Ops</strong> marks estate ops-notice recipients (Day End, min 3h after complete).
+              Only estate Ops contacts are emailed — plantation defaults are not used for ops mail.
             </>
           )}
         </p>
@@ -80,6 +99,7 @@ function ContactRows({
           <span>Position</span>
           <span>Email</span>
           <span>Bill</span>
+          <span>Ops</span>
           <span />
         </div>
 
@@ -120,13 +140,21 @@ function ContactRows({
                     if (v && v !== c.email) onSave({ id: c.id, email: v });
                   }}
                 />
-                <label className="cc-bill-toggle" title="Bill / email">
+                <label className="cc-bill-toggle" title="Bill / invoice email">
                   <input
                     type="checkbox"
                     checked={Boolean(c.billEnabled)}
                     onChange={(ev) => onToggleBill(c.id, ev.target.checked)}
                   />
                   <span>Bill</span>
+                </label>
+                <label className="cc-bill-toggle" title="Ops completion notice email">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.opsEnabled)}
+                    onChange={(ev) => onToggleOps?.(c.id, ev.target.checked)}
+                  />
+                  <span>Ops</span>
                 </label>
                 <button
                   type="button"
@@ -186,6 +214,14 @@ function ContactRows({
             />
             <span>Bill</span>
           </label>
+          <label className="cc-bill-toggle">
+            <input
+              type="checkbox"
+              checked={draft.opsEnabled}
+              onChange={(ev) => setDraft((d) => ({ ...d, opsEnabled: ev.target.checked }))}
+            />
+            <span>Ops</span>
+          </label>
           <button type="button" className="cc-btn cc-btn--primary" onClick={add} disabled={saving}>
             <FaPlus aria-hidden /> Add
           </button>
@@ -240,6 +276,7 @@ function PlantationContactsQuickAdd({
         position: contact.position || '',
         email,
         billEnabled: contact.billEnabled !== false,
+        opsEnabled: Boolean(contact.opsEnabled),
       });
       toast.success(`Added ${email}`);
     } catch (err) {
@@ -261,6 +298,7 @@ function PlantationContactsQuickAdd({
           position: contact.position || '',
           email: normalizeEmail(contact.email),
           billEnabled: contact.billEnabled !== false,
+          opsEnabled: Boolean(contact.opsEnabled),
         });
         ok += 1;
       } catch (_err) {
@@ -297,7 +335,7 @@ function PlantationContactsQuickAdd({
       </div>
 
       {isLoading ? (
-        <p className="cc-emails-editor__hint">Loading plantation contacts…</p>
+        <CcLoading compact label="Loading plantation contacts…" />
       ) : !plantationContacts.length ? (
         <p className="cc-emails-editor__empty">No plantation bill contacts yet.</p>
       ) : !available.length ? (
@@ -317,6 +355,7 @@ function PlantationContactsQuickAdd({
                   <span>
                     {[c.position, email].filter(Boolean).join(' · ')}
                     {c.billEnabled === false ? ' · Bill off' : ''}
+                    {c.opsEnabled ? ' · Ops' : ''}
                   </span>
                 </div>
                 <button
@@ -357,7 +396,7 @@ export function PlantationBillContactsEditor({ plantationId, onChanged }) {
   };
 
   return isLoading ? (
-    <p className="cc-emails-editor__hint">Loading contacts…</p>
+    <CcLoading label="Loading contacts…" />
   ) : (
     <ContactRows
       contacts={contacts}
@@ -374,6 +413,13 @@ export function PlantationBillContactsEditor({ plantationId, onChanged }) {
       onToggleBill={async (id, billEnabled) => {
         try {
           await persist({ id, billEnabled });
+        } catch (err) {
+          toast.error(err?.data?.message || err?.message || 'Update failed');
+        }
+      }}
+      onToggleOps={async (id, opsEnabled) => {
+        try {
+          await persist({ id, opsEnabled });
         } catch (err) {
           toast.error(err?.data?.message || err?.message || 'Update failed');
         }
@@ -413,15 +459,16 @@ export function EstateBillContactsEditor({ estateId, plantationId, onChanged }) 
   };
 
   return isLoading ? (
-    <p className="cc-emails-editor__hint">Loading contacts…</p>
+    <CcLoading label="Loading bill contacts…" />
   ) : (
     <ContactRows
       contacts={contacts}
       saving={saving}
       hint={
         <>
-          Estate bill contacts for invoice emails. Only contacts with <strong>Bill</strong> enabled
-          are used (modal can uncheck for a single send).
+          Estate contacts: enable <strong>Bill</strong> for invoice emails, and <strong>Ops</strong>{' '}
+          for Day End completion notices (sent automatically at least 3 hours after Dir-Ops complete).
+          Ops mail goes only to estate contacts with Ops checked — not plantation defaults.
         </>
       }
       beforeAdd={
@@ -446,6 +493,13 @@ export function EstateBillContactsEditor({ estateId, plantationId, onChanged }) 
       onToggleBill={async (id, billEnabled) => {
         try {
           await persist({ id, billEnabled });
+        } catch (err) {
+          toast.error(err?.data?.message || err?.message || 'Update failed');
+        }
+      }}
+      onToggleOps={async (id, opsEnabled) => {
+        try {
+          await persist({ id, opsEnabled });
         } catch (err) {
           toast.error(err?.data?.message || err?.message || 'Update failed');
         }
@@ -525,7 +579,7 @@ function EstateDetailPanel({ estateId }) {
   };
 
   if (isLoading) {
-    return <p className="cc-emails-editor__hint">Loading estate details…</p>;
+    return <CcLoading label="Loading estate details…" />;
   }
   if (isError || !estate) {
     return <p className="cc-emails-editor__error">Could not load estate details.</p>;
@@ -753,7 +807,9 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
         </header>
         <div className="cc-estates-drawer__body">
           <nav className="cc-estates-drawer__nav" aria-label="Estates">
-            {isLoading || (isFetching && !estates.length) ? <p>Loading estates…</p> : null}
+            {isLoading || (isFetching && !estates.length) ? (
+              <CcLoading compact label="Loading estates…" />
+            ) : null}
             {!isLoading && !(isFetching && !estates.length) && !estates.length ? (
               <p>No active estates.</p>
             ) : null}
@@ -776,10 +832,10 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
           <div className="cc-estates-drawer__editor">
             {activeEstateId && estates.some((e) => Number(e.id) === Number(activeEstateId)) ? (
               <EstateDetailPanel key={`estate-${plantationId}-${activeEstateId}`} estateId={activeEstateId} />
+            ) : isLoading || isFetching ? (
+              <CcLoading label="Loading estate details…" />
             ) : (
-              <p className="cc-emails-editor__empty">
-                {isLoading || isFetching ? 'Loading estate details…' : 'Select an estate.'}
-              </p>
+              <p className="cc-emails-editor__empty">Select an estate.</p>
             )}
           </div>
         </div>

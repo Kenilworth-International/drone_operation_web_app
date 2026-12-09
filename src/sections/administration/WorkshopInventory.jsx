@@ -8,6 +8,11 @@ import {
   useReceiveWorkshopInventoryMutation,
   useReleaseWorkshopInventoryMutation,
 } from '../../api/services NodeJs/workshopInventoryApi';
+import {
+  useGetWorkshopStoreBalancesQuery,
+  useReceiveWorkshopStoreMutation,
+  useRequestMoreWorkshopStoreMutation,
+} from '../../api/services NodeJs/workshopStoreApi';
 import { useGetPilotsQuery } from '../../api/services NodeJs/accidentReportsApi';
 import { withCurrentWingSearch } from '../../config/wingRouteGuard';
 import {
@@ -28,6 +33,108 @@ function getUserId() {
   } catch {
     return null;
   }
+}
+
+function WorkshopStoreBalancesPanel() {
+  const { data: balances = [], isLoading, refetch } = useGetWorkshopStoreBalancesQuery();
+  const [receiveStore] = useReceiveWorkshopStoreMutation();
+  const [requestMore] = useRequestMoreWorkshopStoreMutation();
+  const [itemId, setItemId] = useState('');
+  const [qty, setQty] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const onReceive = async () => {
+    try {
+      await receiveStore({
+        inventory_item_id: Number(itemId),
+        qty: Number(qty),
+        created_by: getUserId(),
+      }).unwrap();
+      setMsg('Received into workshop store.');
+      setItemId('');
+      setQty('');
+      refetch();
+    } catch (e) {
+      setMsg(e?.data?.message || e?.message || 'Receive failed');
+    }
+  };
+
+  const onRequestMore = async () => {
+    try {
+      const result = await requestMore({
+        inventory_item_id: Number(itemId),
+        qty: Number(qty),
+        requested_by: getUserId(),
+      }).unwrap();
+      setMsg(result?.message || 'Request recorded.');
+      refetch();
+    } catch (e) {
+      setMsg(e?.data?.message || e?.message || 'Request failed');
+    }
+  };
+
+  return (
+    <div className="admin-stock-body" style={{ marginBottom: 16 }}>
+      <div className="admin-stock-stack">
+        <h3 style={{ margin: '0 0 8px' }}>Workshop store balances</h3>
+        {msg ? <div className="admin-stock-msg admin-stock-msg--ok">{msg}</div> : null}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <input
+            type="number"
+            placeholder="Catalog item id"
+            value={itemId}
+            onChange={(e) => setItemId(e.target.value)}
+            className="admin-stock-input"
+            style={{ width: 160 }}
+          />
+          <input
+            type="number"
+            placeholder="Qty"
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+            className="admin-stock-input"
+            style={{ width: 100 }}
+          />
+          <button type="button" className="admin-stock-btn admin-stock-btn--primary" onClick={onReceive}>
+            Receive to store
+          </button>
+          <button type="button" className="admin-stock-btn" onClick={onRequestMore}>
+            Request more
+          </button>
+        </div>
+        <div className="admin-stock-table-wrap">
+          <table className="admin-stock-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Code</th>
+                <th>On hand</th>
+                <th>Reserved</th>
+                <th>Unit price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr><td colSpan={5}>Loading…</td></tr>
+              ) : (balances || []).length === 0 ? (
+                <tr><td colSpan={5}>No workshop store balances yet. Receive stock or transfer from central.</td></tr>
+              ) : (
+                balances.map((b) => (
+                  <tr key={b.inventory_item_id || b.id}>
+                    <td>{b.item_name || b.inventory_item_id}</td>
+                    <td>{b.item_code || '—'}</td>
+                    <td>{b.qty_on_hand}</td>
+                    <td>{b.qty_reserved}</td>
+                    <td>{b.current_unit_price != null ? Number(b.current_unit_price).toFixed(2) : '—'}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function todayYmd() {
@@ -270,10 +377,10 @@ const WorkshopInventoryPage = () => {
         title={(
           <>
             <FaBoxOpen style={{ marginRight: 8, verticalAlign: -2 }} />
-            Workshop Inventory
+            Workshop Store
           </>
         )}
-        hint="Custody of crashed drones and stock items — receive into workshop, then release after repair."
+        hint="Workshop store stock balances plus custody of crashed drones — issue parts to technicians, return unused, request more from central / procurement."
         actions={(
           <>
             {allowTransfer ? (
@@ -287,6 +394,8 @@ const WorkshopInventoryPage = () => {
           </>
         )}
       />
+
+      <WorkshopStoreBalancesPanel />
 
       <div className="admin-stock-body">
         <div className="admin-stock-stack">

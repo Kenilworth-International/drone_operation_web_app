@@ -85,6 +85,10 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
     sub_sub_category_id: '',
     unit: '',
     description: '',
+    brand: '',
+    is_serializable: false,
+    reorder_level: '',
+    unit_price: '',
     minimum_floor_stock: '',
     maximum_floor_stock: '',
     minimum_order_qty: '',
@@ -612,6 +616,10 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
           sub_sub_category_id: '',
           unit: '',
           description: '',
+          brand: '',
+          is_serializable: false,
+          reorder_level: '',
+          unit_price: '',
           minimum_floor_stock: '',
           maximum_floor_stock: '',
           minimum_order_qty: '',
@@ -957,6 +965,60 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
               onChange={(e) => setItemForm((prev) => ({ ...prev, description: e.target.value }))}
               style={{ height: '80px', minHeight: '80px' }}
             />
+          </div>
+
+          <div className="form-row-inventory-items">
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="brand">
+                Brand
+              </label>
+              <input
+                type="text"
+                id="brand"
+                className="input-inventory-items-registration"
+                value={itemForm.brand}
+                onChange={(e) => setItemForm((prev) => ({ ...prev, brand: e.target.value }))}
+              />
+            </div>
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="unit_price">
+                Unit price (current)
+              </label>
+              <input
+                type="number"
+                id="unit_price"
+                className="input-inventory-items-registration"
+                value={itemForm.unit_price}
+                onChange={(e) => setItemForm((prev) => ({ ...prev, unit_price: e.target.value }))}
+                min="0"
+                step="0.01"
+              />
+            </div>
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="reorder_level">
+                Reorder level
+              </label>
+              <input
+                type="number"
+                id="reorder_level"
+                className="input-inventory-items-registration"
+                value={itemForm.reorder_level}
+                onChange={(e) => setItemForm((prev) => ({ ...prev, reorder_level: e.target.value }))}
+                min="0"
+                step="0.01"
+              />
+            </div>
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="is_serializable">
+                <input
+                  type="checkbox"
+                  id="is_serializable"
+                  checked={Boolean(itemForm.is_serializable)}
+                  onChange={(e) => setItemForm((prev) => ({ ...prev, is_serializable: e.target.checked }))}
+                />{' '}
+                Serializable / asset-tracked
+              </label>
+            </div>
           </div>
 
           <div className="form-row-inventory-items">

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import '../../../styles/dayendprocess.css';
-import { FaCalendarAlt, FaArrowCircleDown, FaArrowCircleUp, FaCheck, FaTimes, FaMinus } from 'react-icons/fa';
+import { FaCalendarAlt, FaArrowCircleDown, FaArrowCircleUp, FaCheck, FaTimes, FaMinus, FaPaperPlane } from 'react-icons/fa';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Bars } from 'react-loader-spinner';
@@ -25,6 +25,10 @@ import {
   useLazyGetDayEndTaskFlagQuery,
   useSubmitDayEndTaskFlagMutation,
 } from '../../../api/services NodeJs/dayEndProcessApi';
+import {
+  useGetPlanOpsEmailSettingsQuery,
+  useSendPlanOpsEmailNowMutation,
+} from '../../../api/services NodeJs/planOpsEmailApi';
 import { getResourceUrl } from '../../../utils/resourceUrls';
 import { useGetMyPermissionsQuery } from '../../../api/services NodeJs/featurePermissionsApi';
 import { FEATURE_CODES } from '../../../utils/featurePermissions';
@@ -199,6 +203,9 @@ const DayEndProcess = () => {
       activated: Number(plan.activated) === 0 ? 0 : 1,
       team_assigned: Number(plan.team_assigned) === 0 ? 0 : 1,
       operator_name: plan.operator_name,
+      operator_date: plan.operator_date || null,
+      ops_email_sent_at: plan.ops_email_sent_at || null,
+      ops_email_status: plan.ops_email_status || null,
       total_sub_task: plan.total_sub_task,
       total_sub_task_ops_room_approved_subs: plan.total_sub_task_ops_room_approved_subs,
       total_sub_task_ops_room_pending_subs: plan.total_sub_task_ops_room_pending_subs,
@@ -269,6 +276,10 @@ const DayEndProcess = () => {
   const [fetchTasksByPlanAndField] = useLazyGetDayEndTasksByPlanAndFieldQuery();
   const [submitDjiRecord] = useSubmitDayEndDjiRecordMutation();
   const [updateOpsApproval] = useUpdateDayEndOpsApprovalMutation();
+  const [sendPlanOpsEmailNow] = useSendPlanOpsEmailNowMutation();
+  const { data: opsEmailSettings } = useGetPlanOpsEmailSettingsQuery();
+  const showOpsManualSend = opsEmailSettings?.showManualSend !== false;
+  const [sendingOpsEmailPlanId, setSendingOpsEmailPlanId] = useState(null);
   const [fetchFlagReasons] = useLazyGetDayEndFlagReasonsQuery();
   const [fetchTaskFlag] = useLazyGetDayEndTaskFlagQuery();
   const [submitTaskFlag] = useSubmitDayEndTaskFlagMutation();
@@ -1554,57 +1565,155 @@ const DayEndProcess = () => {
 
                     {showDirOpsApprovalFeature && (
                       <div className="dep-plan-dirops" onClick={(e) => e.stopPropagation()}>
-                        <span className="dep-plan-dirops-label">
-                          Dir-Ops Approval
-                          {disableToggle && (
-                            <span className="dep-plan-dirops-blocked">
-                              {isDeactivated ? ' — blocked (deactivated)' : ' — blocked (no team)'}
-                            </span>
-                          )}
-                        </span>
-                        <label
-                          className="dep-sw"
-                          title={
-                            isDeactivated
-                              ? 'Cannot approve: plan is deactivated'
-                              : isNoTeam
-                                ? 'Cannot approve: team not assigned'
-                                : ''
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={mission.completed === 1}
-                            disabled={disableToggle}
-                            onChange={async (e) => {
-                              if (!showDirOpsApprovalFeature) {
-                                toast.error("You don't have permission to modify Dir-Ops approvals");
-                                return;
-                              }
-                              const newStatus = e.target.checked ? 1 : 0;
-                              try {
-                                setMissions(missions.map((m) =>
-                                  m.id === mission.id ? { ...m, completed: newStatus } : m
-                                ));
-                                const response = await updateOpsApproval({ planId: mission.id, status: newStatus }).unwrap();
-                                if (response.status === 'true' || response.success === true) {
-                                  toast.success('Status updated successfully');
-                                  await handleDateChange();
-                                } else {
-                                  setMissions(missions);
-                                  toast.error(response.message || 'Update failed');
-                                }
-                              } catch (error) {
-                                console.error('Update error:', error);
-                                setMissions(missions);
-                                toast.error('Failed to update status');
-                              }
-                            }}
-                          />
-                          <span className="dep-sw-track">
-                            <span className="dep-sw-thumb" />
+                        <div className="dep-plan-dirops-col">
+                          <span className="dep-plan-dirops-label">
+                            Completed
+                            {disableToggle && (
+                              <span className="dep-plan-dirops-blocked">
+                                {isDeactivated ? ' — blocked' : ' — no team'}
+                              </span>
+                            )}
                           </span>
-                        </label>
+                          <label
+                            className="dep-sw"
+                            title={
+                              isDeactivated
+                                ? 'Cannot mark completed: plan is deactivated'
+                                : isNoTeam
+                                  ? 'Cannot mark completed: team not assigned'
+                                  : ''
+                            }
+                          >
+                            <input
+                              type="checkbox"
+                              checked={mission.completed === 1}
+                              disabled={disableToggle}
+                              onChange={async (e) => {
+                                if (!showDirOpsApprovalFeature) {
+                                  toast.error("You don't have permission to mark plans completed");
+                                  return;
+                                }
+                                const newStatus = e.target.checked ? 1 : 0;
+                                try {
+                                  setMissions(missions.map((m) =>
+                                    m.id === mission.id
+                                      ? { ...m, completed: newStatus, ops_email_sent_at: null }
+                                      : m
+                                  ));
+                                  const response = await updateOpsApproval({
+                                    planId: mission.id,
+                                    status: newStatus,
+                                  }).unwrap();
+                                  if (response.status === 'true' || response.success === true) {
+                                    toast.success('Status updated successfully');
+                                    await handleDateChange();
+                                  } else {
+                                    setMissions(missions);
+                                    toast.error(response.message || 'Update failed');
+                                  }
+                                } catch (error) {
+                                  console.error('Update error:', error);
+                                  setMissions(missions);
+                                  toast.error('Failed to update status');
+                                }
+                              }}
+                            />
+                            <span className="dep-sw-track">
+                              <span className="dep-sw-thumb" />
+                            </span>
+                          </label>
+                        </div>
+
+                        {(() => {
+                          const emailAt = mission.ops_email_sent_at;
+                          const emailStatus = String(mission.ops_email_status || '').toLowerCase();
+                          const isDone = Number(mission.completed) === 1;
+                          const alreadySent = emailStatus === 'sent' || (Boolean(emailAt) && emailStatus !== 'skipped' && emailStatus !== 'failed');
+                          let emailText = 'Ops email —';
+                          let emailClass = 'dep-plan-email-status dep-plan-email-status--idle';
+                          if (isDone && isDeactivated && !alreadySent && emailStatus !== 'skipped') {
+                            emailText = 'Ops email off (deactivated)';
+                            emailClass = 'dep-plan-email-status dep-plan-email-status--idle';
+                          } else if (isDone && emailStatus === 'skipped') {
+                            emailText = 'No Ops contacts';
+                            emailClass = 'dep-plan-email-status dep-plan-email-status--idle';
+                          } else if (isDone && emailStatus === 'failed') {
+                            emailText = 'Ops email failed';
+                            emailClass = 'dep-plan-email-status dep-plan-email-status--pending';
+                          } else if (isDone && alreadySent) {
+                            emailText = `Sent ${String(emailAt || '').slice(0, 16)}`;
+                            emailClass = 'dep-plan-email-status dep-plan-email-status--sent';
+                          } else if (isDone) {
+                            emailText = 'Ops email pending';
+                            emailClass = 'dep-plan-email-status dep-plan-email-status--pending';
+                          }
+                          const sending = sendingOpsEmailPlanId === mission.id;
+                          const canSend = isDone && !isDeactivated && !sending;
+                          return (
+                            <div className="dep-plan-dirops-col dep-plan-dirops-col--email">
+                              <span className={emailClass} title={emailAt || undefined}>
+                                {emailText}
+                              </span>
+                              {showOpsManualSend ? (
+                                <button
+                                  type="button"
+                                  className="dep-plan-email-send"
+                                  disabled={!canSend}
+                                  title={
+                                    !isDone
+                                      ? 'Mark Completed first'
+                                      : isDeactivated
+                                        ? 'Deactivated plans do not get ops email'
+                                        : alreadySent
+                                          ? 'Resend ops email with latest plan details'
+                                          : 'Send ops email now'
+                                  }
+                                  onClick={async () => {
+                                    if (!isDone) return;
+                                    setSendingOpsEmailPlanId(mission.id);
+                                    try {
+                                      const result = await sendPlanOpsEmailNow({
+                                        planId: mission.id,
+                                      }).unwrap();
+                                      const sentAt =
+                                        result?.opsEmailSentAt ||
+                                        result?.ops_email_sent_at ||
+                                        new Date()
+                                          .toLocaleString('sv-SE', { timeZone: 'Asia/Colombo' })
+                                          .replace('T', ' ')
+                                          .slice(0, 19);
+                                      setMissions((prev) =>
+                                        prev.map((m) =>
+                                          Number(m.id) === Number(mission.id)
+                                            ? {
+                                                ...m,
+                                                ops_email_sent_at: sentAt,
+                                                ops_email_status: 'sent',
+                                              }
+                                            : m
+                                        )
+                                      );
+                                      toast.success(
+                                        result?.message ||
+                                          (alreadySent ? 'Ops email resent' : 'Ops email sent')
+                                      );
+                                    } catch (err) {
+                                      toast.error(
+                                        err?.data?.message ||
+                                          err?.message ||
+                                          'Failed to send ops email'
+                                      );
+                                    } finally {
+                                      setSendingOpsEmailPlanId(null);
+                                    }
+                                  }}
+                                >
+                                  <FaPaperPlane aria-hidden />
+                                </button>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>

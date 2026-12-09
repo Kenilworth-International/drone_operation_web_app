@@ -275,6 +275,16 @@ export default function WorkshopFloorPanel() {
   };
 
   const openStatus = (record) => {
+    const phase = String(record?.workshop_phase || '').toLowerCase();
+    if (record?.incident_id && phase && phase !== 'repair' && phase !== 'done') {
+      setMessage(
+        phase === 'awaiting_approval'
+          ? 'Estimate is awaiting Fleet approval before repair can be updated.'
+          : 'Submit and approve the workshop estimate before updating repair status.'
+      );
+      setMessageType('warning');
+      return;
+    }
     if (record?.incident_id && !practicalCheckDone(record)) {
       setMessage('Complete practical check on the workshop accident report before updating repair status.');
       setMessageType('warning');
@@ -413,22 +423,29 @@ export default function WorkshopFloorPanel() {
   };
 
   const floorStep = (record) => {
+    const phase = String(record?.workshop_phase || '').toLowerCase();
     if (!record.workshop_received_at) {
       return { key: 'receive', label: '1 · Receive' };
     }
-    if (!practicalCheckDone(record)) {
-      return { key: 'report', label: '2 · Practical check' };
+    if (phase === 'estimate' || (!phase && !practicalCheckDone(record))) {
+      return { key: 'estimate', label: '2 · Estimate (Doc A)' };
     }
-    if (record.status === 'p') {
-      return { key: 'report', label: '3 · Update repair status' };
+    if (phase === 'awaiting_approval') {
+      return { key: 'approval', label: '3 · Await approval' };
     }
-    if (isInventoryReleased(record)) {
-      return { key: 'done', label: '5 · Released' };
+    if (phase === 'repair' || phase === 'done' || practicalCheckDone(record)) {
+      if (record.status === 'p' && phase !== 'done') {
+        return { key: 'repair', label: '4 · Repair' };
+      }
+      if (isInventoryReleased(record)) {
+        return { key: 'done', label: '5 · Released' };
+      }
+      if (isRepairCompletedStatus(record.status)) {
+        return { key: 'release', label: '5 · Release' };
+      }
+      return { key: 'done', label: '4 · Repair logged' };
     }
-    if (isRepairCompletedStatus(record.status)) {
-      return { key: 'release', label: '5 · Release' };
-    }
-    return { key: 'done', label: '4 · Repair logged' };
+    return { key: 'estimate', label: '2 · Estimate (Doc A)' };
   };
 
   return (
@@ -438,19 +455,19 @@ export default function WorkshopFloorPanel() {
       <ol className="workshop-procedure-strip" aria-label="Incident workshop procedure">
         <li>
           <FaBoxOpen aria-hidden />
-          <span>Receive into inventory</span>
+          <span>Receive</span>
         </li>
         <li>
           <FaFileAlt aria-hidden />
-          <span>Accident report + practical check</span>
+          <span>Estimate (Doc A 2–3)</span>
         </li>
         <li>
           <FaEdit aria-hidden />
-          <span>Update repair status</span>
+          <span>Await approval → Repair</span>
         </li>
         <li>
           <FaHandshake aria-hidden />
-          <span>Release (to whom + date)</span>
+          <span>Release</span>
         </li>
         <select
           value={statusFilter}

@@ -8,8 +8,8 @@ const TITLES = {
   investigation_notes: 'Update investigation notes',
   submit_review: 'Submit investigation for review',
   complete_investigation: 'Complete investigation',
-  approve: 'Approve for technician',
-  repair: 'Approve for technician',
+  approve: 'Add to workshop (estimate)',
+  repair: 'Add to workshop (estimate)',
 };
 
 export default function ActionModal({
@@ -58,8 +58,7 @@ export default function ActionModal({
           {isRecommend ? (
             <p className="accidentreports-action-hint">
               Open an inquiry case for this incident? Draft Workshop (Doc A) and HR Inquiry (Doc B)
-              reports will be created. Workshop and HR can work in parallel; HR finalizes after the
-              workshop report is submitted.
+              reports will be created.
             </p>
           ) : null}
 
@@ -82,7 +81,7 @@ export default function ActionModal({
 
           {isSubmitReview ? (
             <p className="accidentreports-action-hint">
-              Move this investigation to review so findings can be finalized. You can still approve for technician while investigation continues.
+              Move this investigation to review so findings can be finalized.
             </p>
           ) : null}
 
@@ -104,11 +103,13 @@ export default function ActionModal({
           {isApprove ? (
             <>
               <p className="accidentreports-action-hint">
-                Approval sends this incident to Maintenance for the technician. Investigation may continue in parallel if still open.
+                Sends this incident to the workshop for <strong>estimate</strong> (inspection, parts,
+                loss value). Repair starts only after Fleet approves the estimate. You can open an
+                HR inquiry in the same step.
               </p>
               <div className="accidentreports-form-row">
                 <div className="accidentreports-form-group">
-                  <label htmlFor="technician-id">Technician *</label>
+                  <label htmlFor="technician-id">Estimate technician *</label>
                   <select
                     id="technician-id"
                     value={form.technician_id}
@@ -145,8 +146,23 @@ export default function ActionModal({
                   required
                   className="accidentreports-form-textarea"
                   rows="4"
-                  placeholder="Guidance for the technician"
+                  placeholder="Guidance for the estimate technician"
                 />
+              </div>
+              <div className="accidentreports-form-group accidentreports-form-group--toggle">
+                <label className="accidentreports-toggle-label" htmlFor="open-inquiry-toggle">
+                  <input
+                    id="open-inquiry-toggle"
+                    type="checkbox"
+                    checked={Boolean(form.open_inquiry)}
+                    onChange={(e) => onChange({ ...form, open_inquiry: e.target.checked })}
+                  />
+                  <span>Open inquiry (HR investigation case)</span>
+                </label>
+                <p className="accidentreports-action-hint" style={{ marginTop: 6 }}>
+                  When enabled, drafts Workshop Doc A and HR Inquiry Doc B. No separate Status
+                  button is needed.
+                </p>
               </div>
             </>
           ) : null}
@@ -166,7 +182,7 @@ export default function ActionModal({
                 : isRecommend
                   ? 'Confirm open inquiry'
                   : isApprove
-                    ? 'Approve & send to technician'
+                    ? 'Send to workshop for estimate'
                     : isCompleteInv
                       ? 'Complete investigation'
                       : isSubmitReview

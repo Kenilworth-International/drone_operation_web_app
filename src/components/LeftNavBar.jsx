@@ -36,6 +36,49 @@ import { useGetStrategicFuelVoucherPendingCountQuery } from '../api/services Nod
 
 const categories = navbarCategories;
 
+const DEV_CENTER_PATH = '/home/ict/development/dev-center';
+const DEV_CENTER_ALIAS_PATHS = [
+  '/home/ict/development/sprints',
+  '/home/ict/development/board',
+  '/home/ict/development/extra-work',
+  '/home/ict/development/metrics',
+  '/home/ict/system-admin/app-versions',
+  '/home/ict/system-admin/app-features',
+];
+
+/** Extra path prefixes that should keep a nav item highlighted (detail/child routes). */
+const NAV_ACTIVE_ALIASES = {
+  '/home/workflowDashboard': [
+    '/home/opsroomPlanCalendar',
+    '/home/requestsQueue',
+    '/home/requestProceed',
+    '/home/dayEndProcess',
+    '/home/todayPlans',
+    '/home/emergencyMoving',
+    '/home/fieldHistory',
+    '/home/reports/ops',
+    '/home/fieldSizeAdjustments',
+    '/home/opsAsign',
+    '/home/planCustomization',
+    '/home/changeVehicleDriver',
+    '/home/opsMailHistory',
+  ],
+  '/home/monitoringDashboard': [],
+  '/home/dataViewer': ['/home/dataViewer/chart-breakdown'],
+  [DEV_CENTER_PATH]: DEV_CENTER_ALIAS_PATHS,
+  // Doc A (workshop accident report) lives under Workshop floor
+  '/home/workshop': ['/home/workshop-accident-report'],
+};
+
+const pathMatchesNav = (currentPath, navPath) => {
+  if (!navPath || !currentPath) return false;
+  if (currentPath === navPath || currentPath.startsWith(`${navPath}/`)) return true;
+  const aliases = NAV_ACTIVE_ALIASES[navPath] || [];
+  return aliases.some(
+    (alias) => currentPath === alias || currentPath.startsWith(`${alias}/`),
+  );
+};
+
 const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange = () => { } }) => {
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
@@ -58,7 +101,6 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
       wingTitle === 'Management' ? 'Field Operations Wing' : wingTitle;
     return categories.filter((c) => c.title === normalizedWing);
   }, [wingTitle]);
-  const [activeLink, setActiveLink] = useState(localStorage.getItem('activeLink') || '/home/create');
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [logoErrorCount, setLogoErrorCount] = useState(0);
   const [expandedCategories, setExpandedCategories] = useState(() => {
@@ -145,10 +187,11 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
 
   navbarColor = getNavbarColor(userData);
 
+  const currentPath = location.pathname;
+
   useEffect(() => {
-    setActiveLink(location.pathname);
-    localStorage.setItem('activeLink', location.pathname);
-  }, [location.pathname]);
+    localStorage.setItem('activeLink', currentPath);
+  }, [currentPath]);
 
   useEffect(() => {
     localStorage.setItem('leftnav_expanded', JSON.stringify(expandedCategories));
@@ -194,6 +237,24 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
     });
   }, [wingTitle]);
 
+  // Keep the category that owns the current route expanded (incl. aliased detail pages)
+  useEffect(() => {
+    const owner = categories.find((category) =>
+      (category.children || []).some((child) => {
+        if (pathMatchesNav(currentPath, child.path)) return true;
+        if (child.subItems?.length) {
+          return child.subItems.some((sub) => pathMatchesNav(currentPath, sub.path));
+        }
+        return false;
+      }),
+    );
+    if (!owner) return;
+    setExpandedCategories((prev) => {
+      if (prev[owner.title]) return prev;
+      return { ...prev, [owner.title]: true };
+    });
+  }, [currentPath]);
+
   useEffect(() => {
     const className = 'wing-theme-ict';
     if (isIctWing) {
@@ -205,15 +266,6 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
       document.body.classList.remove(className);
     };
   }, [isIctWing]);
-  const devCenterPath = '/home/ict/development/dev-center';
-  const devCenterAliasPaths = [
-    '/home/ict/development/sprints',
-    '/home/ict/development/board',
-    '/home/ict/development/extra-work',
-    '/home/ict/development/metrics',
-    '/home/ict/system-admin/app-versions',
-    '/home/ict/system-admin/app-features',
-  ];
 
   return (
     <div
@@ -244,7 +296,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
           <li className="nav-item">
             <Link
               to={withWingSearch(GEO_SPATIAL_DASHBOARD_PATH)}
-              className={`nav-link ${activeLink === GEO_SPATIAL_DASHBOARD_PATH ? 'active' : ''}`}
+              className={`nav-link ${currentPath === GEO_SPATIAL_DASHBOARD_PATH ? 'active' : ''}`}
               title="Dashboard"
             >
               <FaTachometerAlt className="nav-icon" />
@@ -256,7 +308,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
           <li className="nav-item">
             <Link
               to={withWingSearch('/home/create')}
-              className={`nav-link ${activeLink === '/home/create' ? 'active' : ''}`}
+              className={`nav-link ${currentPath === '/home/create' ? 'active' : ''}`}
               title="Forecast"
             >
               <FaCloudSunRain className="nav-icon" />
@@ -268,7 +320,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
           <li className="nav-item">
             <Link
               to={withWingSearch('/home/opsroomPlanCalendar')}
-              className={`nav-link ${activeLink === '/home/opsroomPlanCalendar' ? 'active' : ''}`}
+              className={`nav-link ${currentPath === '/home/opsroomPlanCalendar' ? 'active' : ''}`}
               title="Calendar"
             >
               <FaCalendarAlt className="nav-icon" />
@@ -325,7 +377,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
                 // If category has a direct path and no children, make it a link
                 <Link
                   to={withWingSearch(category.path)}
-                  className={`nav-category-btn ${activeLink === category.path || activeLink.startsWith(category.path + '/') ? 'active' : ''}`}
+                  className={`nav-category-btn ${pathMatchesNav(currentPath, category.path) ? 'active' : ''}`}
                   title={category.title}
                 >
                   {category.icon && <category.icon className="nav-category-icon" />}
@@ -364,21 +416,10 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
                         e.stopPropagation();
                         setExpandedSubItems((prev) => ({ ...prev, [item.label]: !isSubExpanded }));
                       };
-                      const subPathMatches = (sub) => {
-                        if (activeLink === sub.path || activeLink.startsWith(`${sub.path}/`)) return true;
-                        if (
-                          sub.path === devCenterPath &&
-                          (devCenterAliasPaths.includes(activeLink) ||
-                            devCenterAliasPaths.some((a) => activeLink.startsWith(`${a}/`)))
-                        ) {
-                          return true;
-                        }
-                        return false;
-                      };
+                      const subPathMatches = (sub) => pathMatchesNav(currentPath, sub.path);
                       const isSubActive =
                         visibleSubItems.some(subPathMatches) ||
-                        (item.path &&
-                          (activeLink === item.path || activeLink.startsWith(`${item.path}/`)));
+                        (item.path && pathMatchesNav(currentPath, item.path));
                       return (
                         <li key={`${item.label}`} className={`nav-item nav-subgroup ${isSubActive ? 'active' : ''}`}>
                           <div className="nav-subgroup-header">
@@ -418,13 +459,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
                           {isSubExpanded && (
                             <ul className="nav-subgroup-list">
                               {visibleSubItems.map((subItem) => {
-                                const isSubPathActive =
-                                  activeLink === subItem.path ||
-                                  activeLink.startsWith(`${subItem.path}/`) ||
-                                  (subItem.path === devCenterPath &&
-                                    (devCenterAliasPaths.includes(activeLink) ||
-                                      devCenterAliasPaths.some((a) => activeLink.startsWith(`${a}/`))));
-                                const isActive = isSubPathActive;
+                                const isActive = pathMatchesNav(currentPath, subItem.path);
                                 return (
                                   <li key={subItem.path} className="nav-item">
                                     <Link
@@ -443,18 +478,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
                         </li>
                       );
                     }
-                    const activeAliases = {
-                      '/home/workflowDashboard': ['/home/opsroomPlanCalendar', '/home/requestsQueue', '/home/requestProceed', '/home/dayEndProcess', '/home/todayPlans', '/home/emergencyMoving', '/home/fieldHistory', '/home/reports/ops', '/home/fieldSizeAdjustments', '/home/opsAsign', '/home/planCustomization', '/home/changeVehicleDriver'],
-                      '/home/monitoringDashboard': [],
-                      '/home/dataViewer': ['/home/dataViewer/chart-breakdown'],
-                      '/home/ict/development/dev-center': devCenterAliasPaths,
-                    };
-                    const aliases = activeAliases[item.path] || [];
-                    const isActive =
-                      activeLink === item.path ||
-                      activeLink.startsWith(item.path + '/') ||
-                      aliases.includes(activeLink) ||
-                      aliases.some((a) => activeLink.startsWith(a + '/'));
+                    const isActive = pathMatchesNav(currentPath, item.path);
                     const navPending = getNavPendingCount(item);
                     return (
                       <li key={item.path} className="nav-item">
@@ -486,7 +510,7 @@ const LeftNavBar = ({ showSidebar = false, onClose = () => { }, onCollapseChange
         <li className="nav-item">
           <button
             onClick={handleLogoutClick}
-            className={`logout-btn ${activeLink === '/logout' ? 'active' : ''}`}
+            className={`logout-btn ${currentPath === '/logout' ? 'active' : ''}`}
             title="Logout"
           >
             <FaSignOutAlt className="nav-icon" />
