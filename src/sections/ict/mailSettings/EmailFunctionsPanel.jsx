@@ -42,6 +42,12 @@ function formFromFunction(fn) {
   };
 }
 
+function formatDisplayDate(ymd) {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || '—';
+  const [y, m, d] = ymd.split('-');
+  return `${d}/${m}/${y}`;
+}
+
 export default function EmailFunctionsPanel() {
   const { data, isLoading, refetch } = useListSystemMailFunctionsQuery();
   const [updateFunction, { isLoading: saving }] = useUpdateSystemMailFunctionMutation();
@@ -118,16 +124,17 @@ export default function EmailFunctionsPanel() {
         </button>
       </div>
 
-      <div className="mail-fn-list">
-        <article className="mail-fn-card">
-          <header className="mail-fn-card__head">
+      <div className="mail-fn-layout">
+        <section className="mail-fn-panel">
+          <header className="mail-fn-panel__head">
             <div>
-              <h3 className="mail-fn-card__title">{form.name}</h3>
-              <p className="mail-fn-card__desc">
+              <p className="mail-fn-kicker">Opsroom</p>
+              <h3 className="mail-fn-panel__title">{form.name}</h3>
+              <p className="mail-fn-panel__desc">
                 {form.description ||
                   'Day End Dir-Ops completion notice to estate Ops contacts.'}
               </p>
-              <span className="mail-fn-card__key">{form.functionKey}</span>
+              <span className="mail-fn-key">{form.functionKey}</span>
             </div>
             <label className="mail-fn-switch">
               <input
@@ -142,6 +149,7 @@ export default function EmailFunctionsPanel() {
             </label>
           </header>
 
+          <h4 className="mail-fn-section-title">Schedule</h4>
           <div className="mail-fn-grid">
             <label className="mail-fn-field">
               <span>Check every (hours)</span>
@@ -153,7 +161,7 @@ export default function EmailFunctionsPanel() {
                 value={form.pollIntervalHours}
                 onChange={(e) => setField('pollIntervalHours', e.target.value)}
               />
-              <small>How often the server looks for due Day End plans (default 2).</small>
+              <small>How often the server looks for due Day End plans.</small>
             </label>
 
             <label className="mail-fn-field">
@@ -166,7 +174,7 @@ export default function EmailFunctionsPanel() {
                 value={form.delayHours}
                 onChange={(e) => setField('delayHours', e.target.value)}
               />
-              <small>Minimum wait after Dir-Ops Completed before auto send (default 3).</small>
+              <small>Minimum wait after Dir-Ops Completed before auto send.</small>
             </label>
 
             <label className="mail-fn-field">
@@ -192,8 +200,11 @@ export default function EmailFunctionsPanel() {
               <small>Max plans processed in one auto cycle.</small>
             </label>
           </div>
+        </section>
 
-          <div className="mail-fn-toggles">
+        <aside className="mail-fn-panel mail-fn-panel--side">
+          <h4 className="mail-fn-section-title">Opsroom visibility</h4>
+          <div className="mail-fn-toggles mail-fn-toggles--stack">
             <label className="mail-fn-check">
               <input
                 type="checkbox"
@@ -217,7 +228,51 @@ export default function EmailFunctionsPanel() {
               </span>
             </label>
           </div>
-        </article>
+
+          <h4 className="mail-fn-section-title">Active rule summary</h4>
+          <ul className="mail-fn-summary">
+            <li>
+              <span>Auto job</span>
+              <strong className={form.isEnabled ? 'is-on' : 'is-off'}>
+                {form.isEnabled ? 'Enabled' : 'Disabled'}
+              </strong>
+            </li>
+            <li>
+              <span>Poll interval</span>
+              <strong>Every {form.pollIntervalHours || 0}h</strong>
+            </li>
+            <li>
+              <span>Completion delay</span>
+              <strong>{form.delayHours || 0}h after Completed</strong>
+            </li>
+            <li>
+              <span>Min plan date</span>
+              <strong>{formatDisplayDate(form.autoMinPickedDate)}</strong>
+            </li>
+            <li>
+              <span>Batch size</span>
+              <strong>{form.batchLimit || 0} plans</strong>
+            </li>
+            <li>
+              <span>Manual send</span>
+              <strong className={form.showManualSend ? 'is-on' : 'is-off'}>
+                {form.showManualSend ? 'Visible' : 'Hidden'}
+              </strong>
+            </li>
+            <li>
+              <span>History resend</span>
+              <strong className={form.showResendHistory ? 'is-on' : 'is-off'}>
+                {form.showResendHistory ? 'Visible' : 'Hidden'}
+              </strong>
+            </li>
+          </ul>
+
+          <p className="mail-fn-note">
+            Auto mail uses the <em>operations_room</em> profile and{' '}
+            <em>plan_ops_completed_notice</em> template. Manual send still requires Day End
+            Completed and estate Ops contacts.
+          </p>
+        </aside>
       </div>
     </div>
   );
