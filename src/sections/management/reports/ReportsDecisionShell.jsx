@@ -67,6 +67,9 @@ const TAB_META = {
   },
 };
 
+/** Reports that render their own full-height scrolling table (no outer scroll). */
+const PLAN_TABLE_HOST_IDS = new Set(['plan_execution_reasons', 'plan_status_overview']);
+
 const clampPct = (v) => Math.max(0, Math.min(100, Number(v) || 0));
 
 const ReportsDecisionShell = ({ category = null, reportCatalog }) => {
@@ -523,7 +526,7 @@ function BoardLayout({
         {selectedReport && (
           <div
             className={`rds-stage-report${
-              selectedReport.id === 'plan_execution_reasons' ? ' plan-excu-host' : ''
+              PLAN_TABLE_HOST_IDS.has(selectedReport.id) ? ' plan-excu-host' : ''
             }`}
           >
             <div className="rds-stage-report-top">
@@ -541,7 +544,7 @@ function BoardLayout({
             </div>
             <div
               className={
-                selectedReport.id === 'plan_execution_reasons'
+                PLAN_TABLE_HOST_IDS.has(selectedReport.id)
                   ? 'plan-excu-host-content rds-stage-report-body'
                   : 'rds-stage-report-body'
               }

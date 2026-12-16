@@ -48,6 +48,21 @@ export const financeReportApi = baseApi.injectEndpoints({
         return { data: result.data?.data || { plans: [], total: 0 } };
       },
     }),
+    getPlanStatusReport: builder.query({
+      queryFn: async ({ start_date, end_date, plantation_id, estate_id, status }) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/finance-report/plan-status',
+            method: 'POST',
+            body: { start_date, end_date, plantation_id, estate_id, status },
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || { plans: [], summary: null } };
+      },
+    }),
     getManagerApprovedCanceledReport: builder.query({
       queryFn: async ({ start_date, end_date, plantation_id, estate_id, status_filter, reason_id }) => {
         const result = await nodeBackendBaseQuery(
@@ -85,6 +100,7 @@ export const {
   useLazyGetFieldWiseFinanceReportQuery,
   useLazyGetManagementPlanExecutionReportQuery,
   useLazyGetDeactivatedPlansReportQuery,
+  useLazyGetPlanStatusReportQuery,
   useLazyGetManagerApprovedCanceledReportQuery,
   useUpdatePlanFieldBillMutation,
 } = financeReportApi;

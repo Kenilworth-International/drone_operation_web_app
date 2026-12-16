@@ -13,6 +13,7 @@ import {
   FaCheckCircle,
   FaUserFriends,
   FaUsers,
+  FaClipboardList,
 } from 'react-icons/fa';
 import '../styles/modernreport.css';
 
@@ -30,6 +31,7 @@ import OpsroomPilotDailyPerformanceSummary from '../sections/opsroom/reports/Ops
 import OpsroomMonthlyAchievementSummary from '../sections/opsroom/reports/OpsroomMonthlyAchievementSummary';
 import ChemicalsReport from '../features/plantation/ChemicalsReport';
 import PlanExecutionReasonReport from '../sections/management/reports/PlanExecutionReasonReport';
+import PlanStatusReport from '../sections/management/reports/PlanStatusReport';
 import DailyDronePerformanceReport from '../sections/management/reports/DailyDronePerformanceReport';
 import DailyDroneOperationsSummaryReport from '../sections/management/reports/DailyDroneOperationsSummaryReport';
 import DeactivatedPlansReport from '../sections/corporate/reports/DeactivatedPlansReport';
@@ -83,6 +85,14 @@ const ModernReportSection = ({ category = null }) => {
           icon: FaTimesCircle,
           uiKind: 'ui-dense',
           component: DeactivatedPlansReport,
+        },
+        {
+          id: 'plan_status_overview',
+          name: 'Plan Status',
+          description: 'Plans by date with status, completed Ha, pilot, estate, vehicle and driver',
+          icon: FaClipboardList,
+          uiKind: 'ui-dense',
+          component: PlanStatusReport,
         },
         {
           id: 'daily_drone_performance_month',
