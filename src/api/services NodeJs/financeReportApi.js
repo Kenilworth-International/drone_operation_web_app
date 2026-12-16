@@ -49,12 +49,12 @@ export const financeReportApi = baseApi.injectEndpoints({
       },
     }),
     getPlanStatusReport: builder.query({
-      queryFn: async ({ start_date, end_date, plantation_id, estate_id, status }) => {
+      queryFn: async ({ start_date, end_date, months, plantation_ids, plantation_id, estate_id, status }) => {
         const result = await nodeBackendBaseQuery(
           {
             url: '/api/finance-report/plan-status',
             method: 'POST',
-            body: { start_date, end_date, plantation_id, estate_id, status },
+            body: { start_date, end_date, months, plantation_ids, plantation_id, estate_id, status },
           },
           {},
           {}

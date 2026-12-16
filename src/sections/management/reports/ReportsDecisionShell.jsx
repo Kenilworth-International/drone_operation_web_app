@@ -68,7 +68,7 @@ const TAB_META = {
 };
 
 /** Reports that render their own full-height scrolling table (no outer scroll). */
-const PLAN_TABLE_HOST_IDS = new Set(['plan_execution_reasons', 'plan_status_overview']);
+const PLAN_TABLE_HOST_IDS = new Set(['plan_execution_reasons']);
 
 const clampPct = (v) => Math.max(0, Math.min(100, Number(v) || 0));
 

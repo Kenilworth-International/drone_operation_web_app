@@ -1,83 +1,49 @@
-/* Management → Plan Status report (extends planExecutionReport.css table shell) */
-.plan-excu-table.plan-status-table th:last-child {
-  min-width: 0;
-  max-width: none;
-}
-
-.plan-status-table td.plan-status-left {
-  text-align: left;
-}
-
+/* Management → Plan Status (uses the shared .rds-table look) */
 .plan-status-table td.plan-status-date {
   font-weight: 700;
-  background-color: #f8fafc;
-  white-space: nowrap;
+  vertical-align: middle;
+  text-align: center;
+  background: rgba(30, 58, 95, 0.04);
+  border-right: 1px solid var(--rds-line);
 }
 
-.plan-status-table td.plan-status-num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.plan-status-table tr.plan-status-group-start td {
+  border-top: 1px solid #94a3b8;
 }
 
-.plan-status-table td.plan-status-pilots {
-  min-width: 11rem;
-  max-width: 18rem;
+.plan-status-table tbody td {
+  vertical-align: middle;
+}
+
+.plan-status-dim {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .plan-status-badge {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.62rem;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.5;
   white-space: nowrap;
 }
 
-.plan-status-badge.is-completed {
-  background: #d1fae5;
-  color: #065f46;
-}
+.plan-status-badge.is-completed { background: #d1fae5; color: #065f46; }
+.plan-status-badge.is-ops_ongoing { background: #dbeafe; color: #1e40af; }
+.plan-status-badge.is-manager_pending { background: #fef3c7; color: #92400e; }
+.plan-status-badge.is-resources_not_assigned { background: #ede9fe; color: #5b21b6; }
+.plan-status-badge.is-deactivated { background: #fee2e2; color: #991b1b; }
 
-.plan-status-badge.is-ops_ongoing {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.plan-status-badge.is-manager_pending {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.plan-status-badge.is-resources_not_assigned {
-  background: #ede9fe;
-  color: #5b21b6;
-}
-
-.plan-status-badge.is-deactivated {
-  background: #fee2e2;
-  color: #991b1b;
-  white-space: normal;
-  text-align: left;
-}
-
-.plan-status-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.plan-status-summary-chip {
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
-  font-size: 0.75rem;
-  color: #374151;
-}
-
-.plan-status-summary-chip strong {
-  color: #004b71;
-  margin-left: 4px;
+.plan-status-reason {
+  display: inline-block;
+  max-width: 17rem;
+  margin-left: 0.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--rds-muted);
+  font-size: 0.65rem;
 }

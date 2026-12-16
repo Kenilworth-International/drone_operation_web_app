@@ -91,7 +91,8 @@ const ModernReportSection = ({ category = null }) => {
           name: 'Plan Status',
           description: 'Plans by date with status, completed Ha, pilot, estate, vehicle and driver',
           icon: FaClipboardList,
-          uiKind: 'ui-dense',
+          uiKind: 'ui-board',
+          opsWorkspace: true,
           component: PlanStatusReport,
         },
         {
