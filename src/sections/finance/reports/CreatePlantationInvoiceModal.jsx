@@ -1349,7 +1349,12 @@ export default function CreatePlantationInvoiceModal({
                       <>
                         {prepaid > 0 ? (
                           <div>
-                            <span>Prepaid (from pre-invoice)</span>
+                            <span>
+                              Pre-invoice billed
+                              {draft?.linked_pre_invoice?.invoice_no
+                                ? ` (#${draft.linked_pre_invoice.invoice_no})`
+                                : ''}
+                            </span>
                             <span>− {formatMoney(prepaid)}</span>
                           </div>
                         ) : null}
