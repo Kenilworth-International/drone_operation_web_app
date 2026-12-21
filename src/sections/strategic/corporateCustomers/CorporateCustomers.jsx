@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import {
   useGetMappingPlantationsQuery,
   useUpdateMappingPlantationMutation,
+  useSetPlantationInitialBalanceMutation,
 } from '../../../api/services NodeJs/mappingHierarchyApi';
 import { withCurrentWingSearch } from '../../../config/wingRouteGuard';
 import '../../../styles/corporateCustomers.css';
@@ -31,9 +32,33 @@ const EMPTY_FORM = {
   spread_units: '',
   retention_fee_available: '0',
   retention_percentage: '',
+  initial_balance_1030: '',
+  initial_balance_1030_locked: '0',
 };
 
+const INITIAL_BALANCE_AS_OF = '2026-11-01';
+
+function isBalanceSet(row) {
+  return row?.initial_balance_1030 != null && row.initial_balance_1030 !== '';
+}
+
+function isBalanceLocked(row) {
+  return isBalanceSet(row) && Number(row?.initial_balance_1030_locked) === 1;
+}
+
+function formatBalance(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 const FOCUS_META = {
+  initial_balance: {
+    title: 'Initial balance',
+    subtitle: `Opening balance when invoicing started (${INITIAL_BALANCE_AS_OF}). Can be entered only once.`,
+    scalarFields: ['initial_balance_1030'],
+    saveLabel: 'Save & lock',
+  },
   plantation_code: {
     title: 'Plantation code',
     subtitle: 'Short uppercase code used in invoice numbers (e.g. BTE → 26OCT_BTE_PRE0001).',
@@ -135,6 +160,8 @@ function rowToForm(row) {
       row.retention_percentage != null && row.retention_percentage !== ''
         ? String(row.retention_percentage)
         : '',
+    initial_balance_1030: isBalanceSet(row) ? String(row.initial_balance_1030) : '',
+    initial_balance_1030_locked: isBalanceLocked(row) ? '1' : '0',
   };
 }
 
@@ -218,7 +245,9 @@ function CorporateCustomers() {
     [location.pathname, location.search]
   );
   const { data: response, isLoading, isError, refetch } = useGetMappingPlantationsQuery({});
-  const [updatePlantation, { isLoading: saving }] = useUpdateMappingPlantationMutation();
+  const [updatePlantation, { isLoading: savingPlantation }] = useUpdateMappingPlantationMutation();
+  const [setInitialBalance, { isLoading: savingBalance }] = useSetPlantationInitialBalanceMutation();
+  const saving = savingPlantation || savingBalance;
 
   const [search, setSearch] = useState('');
   const [editRow, setEditRow] = useState(null);
@@ -241,6 +270,7 @@ function CorporateCustomers() {
   }, [plantations, search]);
 
   const focusMeta = editFocus ? FOCUS_META[editFocus] : null;
+  const balanceLocked = editFocus === 'initial_balance' && isBalanceLocked(editRow);
 
   const closeModals = () => {
     setEditRow(null);
@@ -273,6 +303,34 @@ function CorporateCustomers() {
     if (focusMeta.emailsEditor) {
       closeModals();
       refetch();
+      return;
+    }
+    if (editFocus === 'initial_balance') {
+      if (balanceLocked) return;
+      const raw = String(form.initial_balance_1030 ?? '').trim();
+      const n = Number(raw);
+      if (raw === '' || !Number.isFinite(n)) {
+        toast.error('Enter the initial balance amount');
+        return;
+      }
+      const ok = window.confirm(
+        `Save initial balance LKR ${formatBalance(n)} for ${
+          editRow.plantation || editRow.name
+        }?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`
+      );
+      if (!ok) return;
+      try {
+        const res = await setInitialBalance({ id: editRow.id, initial_balance_1030: n }).unwrap();
+        if (res?.status === true) {
+          toast.success('Initial balance saved and locked');
+          closeModals();
+          refetch();
+        } else {
+          toast.error(res?.message || 'Could not save initial balance');
+        }
+      } catch (err) {
+        toast.error(err?.data?.message || err?.message || 'Could not save initial balance');
+      }
       return;
     }
     if (editFocus === 'retention') {
@@ -385,6 +443,7 @@ function CorporateCustomers() {
                   <th>Spread units</th>
                   <th>Scout rate</th>
                   <th>Retention</th>
+                  <th title={`Opening balance as of ${INITIAL_BALANCE_AS_OF}`}>Initial balance</th>
                   <th>Address</th>
                   <th>Bill-to</th>
                   <th>Ship-to</th>
@@ -393,7 +452,7 @@ function CorporateCustomers() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={13} className="cc-empty">
+                    <td colSpan={14} className="cc-empty">
                       No plantations found.
                     </td>
                   </tr>
@@ -452,6 +511,25 @@ function CorporateCustomers() {
                         {formatRetention(row)}
                       </ClickableCell>
                       <ClickableCell
+                        title={
+                          isBalanceLocked(row)
+                            ? 'Locked - view initial balance'
+                            : isBalanceSet(row)
+                              ? 'Editing enabled by ICT - update initial balance'
+                              : 'Set initial balance (one time)'
+                        }
+                        onOpen={() => openEdit(row, 'initial_balance')}
+                      >
+                        {isBalanceSet(row) ? (
+                          <>
+                            {formatBalance(row.initial_balance_1030)}{' '}
+                            <span aria-hidden>{isBalanceLocked(row) ? '🔒' : '✏️'}</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </ClickableCell>
+                      <ClickableCell
                         className="cc-cell-text"
                         title={row.address || 'Update address'}
                         onOpen={() => openEdit(row, 'address')}
@@ -485,7 +563,13 @@ function CorporateCustomers() {
         <CustomerDetailsModal
           title={focusMeta.title}
           titleId="cc-edit-title"
-          subtitle={focusMeta.subtitle}
+          subtitle={
+            editFocus === 'initial_balance' && isBalanceSet(editRow)
+              ? balanceLocked
+                ? `Locked - cannot be changed. Opening balance as of ${INITIAL_BALANCE_AS_OF}. ICT can enable editing.`
+                : 'Editing was enabled by ICT. Saving will lock it again.'
+              : focusMeta.subtitle
+          }
           row={editRow}
           readOnly={false}
           formState={form}
@@ -527,9 +611,14 @@ function CorporateCustomers() {
             ) : isFieldFocus ? (
               <>
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={closeModals}>
-                  Cancel
+                  {balanceLocked ? 'Close' : 'Cancel'}
                 </button>
-                <button type="submit" className="cc-btn cc-btn--primary" disabled={saving}>
+                <button
+                  type="submit"
+                  className="cc-btn cc-btn--primary"
+                  disabled={saving}
+                  hidden={balanceLocked}
+                >
                   {saving ? 'Saving…' : focusMeta.saveLabel || 'Save'}
                 </button>
               </>

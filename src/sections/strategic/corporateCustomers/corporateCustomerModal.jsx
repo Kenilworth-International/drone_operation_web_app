@@ -47,6 +47,7 @@ const FOCUS_ICONS = {
   plantation_code: FaHashtag,
   emails: FaEnvelope,
   retention: FaPercent,
+  initial_balance: FaBalanceScale,
   address: FaMapMarkerAlt,
   bill_to_address: FaFileInvoiceDollar,
   ship_to_address: FaTruck,
@@ -81,6 +82,12 @@ const SCALAR_FIELDS = {
     label: 'Percentage (%)',
     type: 'number',
     placeholder: 'e.g. 5',
+  },
+  initial_balance_1030: {
+    key: 'initial_balance_1030',
+    label: 'Initial balance (LKR)',
+    type: 'number',
+    placeholder: 'e.g. 125000.00',
   },
 };
 
@@ -292,7 +299,10 @@ function DetailFormSections({
         type: f.type,
         placeholder: f.placeholder,
         options: f.options,
-        disabled: f.key === 'retention_percentage' && retentionOff,
+        disabled:
+          (f.key === 'retention_percentage' && retentionOff) ||
+          (f.key === 'initial_balance_1030' &&
+            String(formState?.initial_balance_1030_locked ?? '0') === '1'),
       }));
     if (fields.length) {
       scalarSection = {
@@ -386,7 +396,7 @@ export function CustomerDetailsModal({
       ? 'spray'
       : focusKey === 'spread_units'
         ? 'spread'
-        : focusKey === 'plantation_code' || focusKey === 'emails' || focusKey === 'retention'
+        : focusKey === 'plantation_code' || focusKey === 'emails' || focusKey === 'retention' || focusKey === 'initial_balance'
           ? 'address'
           : focusKey || 'default';
   const sizeClass =

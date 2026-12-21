@@ -175,6 +175,37 @@ export const mappingHierarchyApi = baseApi.injectEndpoints({
       invalidatesTags: ['Plantations'],
     }),
 
+    // Opening balance (initial_balance_1030): set once, locked; ICT can re-enable editing
+    listPlantationInitialBalances: builder.query({
+      queryFn: async () =>
+        nodeBackendBaseQuery(
+          { url: '/api/mapping-hierarchy/plantations/initial-balance/list', method: 'POST', body: {} },
+          {},
+          {}
+        ),
+      providesTags: ['Plantations'],
+    }),
+
+    setPlantationInitialBalance: builder.mutation({
+      queryFn: async (data) =>
+        nodeBackendBaseQuery(
+          { url: '/api/mapping-hierarchy/plantations/initial-balance/set', method: 'POST', body: data },
+          {},
+          {}
+        ),
+      invalidatesTags: ['Plantations'],
+    }),
+
+    setPlantationInitialBalanceEditable: builder.mutation({
+      queryFn: async (data) =>
+        nodeBackendBaseQuery(
+          { url: '/api/mapping-hierarchy/plantations/initial-balance/editable', method: 'POST', body: data },
+          {},
+          {}
+        ),
+      invalidatesTags: ['Plantations'],
+    }),
+
     updateMappingPlantation: builder.mutation({
       queryFn: async (data) => {
         const result = await nodeBackendBaseQuery(
@@ -975,6 +1006,9 @@ export const {
   useDeleteMappingGroupMutation,
   useToggleMappingGroupActivationMutation,
   // Plantations
+  useListPlantationInitialBalancesQuery,
+  useSetPlantationInitialBalanceMutation,
+  useSetPlantationInitialBalanceEditableMutation,
   useGetMappingPlantationsQuery,
   useGetMappingPlantationQuery,
   useGetMappingPlantationsByGroupQuery,

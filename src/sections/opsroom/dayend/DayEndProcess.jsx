@@ -441,7 +441,7 @@ const DayEndProcess = () => {
     if (cancelFieldId && selectedMission) {
       const taskResult = await fetchTasksByPlanAndField(
         { planId: selectedMission.id, fieldId: cancelFieldId },
-        true
+        false
       );
       if (taskResult.data) {
         const previousTasks = fieldTasks[cancelFieldId]?.tasks || [];
@@ -544,7 +544,7 @@ const DayEndProcess = () => {
       if (fieldId && selectedMission) {
         const taskResult = await fetchTasksByPlanAndField(
           { planId: selectedMission.id, fieldId },
-          true
+          false
         );
         if (taskResult.data) {
           const previousTasks = fieldTasks[fieldId]?.tasks || [];
@@ -707,7 +707,7 @@ const DayEndProcess = () => {
               try {
                 const taskResult = await fetchTasksByPlanAndField(
                   { planId: missionId, fieldId: field.field_id },
-                  true
+                  false
                 );
                 const tasks = (taskResult.data?.tasks || []).map((task) => ({
                   ...task,
@@ -790,7 +790,7 @@ const DayEndProcess = () => {
       try {
         const taskResult = await fetchTasksByPlanAndField(
           { planId: selectedMission.id, fieldId },
-          true
+          false
         );
         const response = taskResult.data || {};
         if (response.tasks && response.tasks.length > 0) {
@@ -865,7 +865,7 @@ const DayEndProcess = () => {
 
       const taskResult = await fetchTasksByPlanAndField(
         { planId: selectedMission.id, fieldId },
-        true
+        false
       );
       const freshData = taskResult.data || {};
       const freshTask = freshData.tasks?.find((t) => t.task_id === taskData.task_id) || taskData;
@@ -1084,7 +1084,7 @@ const DayEndProcess = () => {
           if (selectedMission?.id && currentTask?.field_id) {
             const updatedResult = await fetchTasksByPlanAndField(
               { planId: selectedMission.id, fieldId: currentTask.field_id },
-              true
+              false
             );
             const previousTasks = fieldTasks[currentTask.field_id]?.tasks || [];
             setFieldTasks((prev) => ({

@@ -160,7 +160,7 @@ export const dayEndProcessApi = baseApi.injectEndpoints({
           return { error: { status: 'FETCH_ERROR', error: error.message } };
         }
       },
-      invalidatesTags: (result, error, { taskId }) => ['DayEndProcess', 'TaskCancelStatus'],
+      invalidatesTags: ['DayEndProcess', 'TaskCancelStatus', 'PlanDetails'],
     }),
 
     // Get ops room canceled tasks by date range (report)
