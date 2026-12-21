@@ -284,15 +284,21 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                     <span>CREDIT AMOUNT</span>
                     <span>{formatMoney(invoice.credit_amount)}</span>
                   </div>
-                  <div>
-                    <span>
-                      PAID TO INV{' '}
-                      {invoice.credit_note_payments?.[0]?.target_invoice_no ||
-                        invoice.linked_pre_invoice?.invoice_no ||
-                        ''}
-                    </span>
-                    <span>- {formatMoney(invoice.credit_paid_to_invoice)}</span>
-                  </div>
+                  {(invoice.credit_note_payments?.length
+                    ? invoice.credit_note_payments
+                    : [
+                        {
+                          id: 'linked',
+                          target_invoice_no: invoice.linked_pre_invoice?.invoice_no || '',
+                          amount: invoice.credit_paid_to_invoice,
+                        },
+                      ]
+                  ).map((a) => (
+                    <div key={a.id}>
+                      <span>PAID TO INV {a.target_invoice_no}</span>
+                      <span>- {formatMoney(a.amount)}</span>
+                    </div>
+                  ))}
                 </>
               ) : null}
               <div className="total-line">

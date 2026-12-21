@@ -18,6 +18,7 @@ import {
   useListPlantationInvoicePaymentsQuery,
   useAddPlantationInvoicePaymentMutation,
   useVoidPlantationInvoicePaymentMutation,
+  useApplyPlantationCreditNoteMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
 import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
 import { useGetPaymentMethodsQuery } from '../../../api/services NodeJs/paymentMethodsApi';
@@ -149,6 +150,26 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
   });
   const [addPayment, { isLoading: saving }] = useAddPlantationInvoicePaymentMutation();
   const [voidPayment, { isLoading: voiding }] = useVoidPlantationInvoicePaymentMutation();
+  const [applyCredit, { isLoading: applying }] = useApplyPlantationCreditNoteMutation();
+
+  const handleApplyCredit = async () => {
+    try {
+      const res = await applyCredit(invoice.id).unwrap();
+      const applied = res?.applied || [];
+      if (applied.length) {
+        toast.success(
+          `Applied as payment: ${applied
+            .map((a) => `#${a.target_invoice_no} LKR ${formatMoney(a.amount)}`)
+            .join(', ')}`
+        );
+      } else {
+        toast.info('No open invoice to apply this credit to yet.');
+      }
+      if (res?.invoice) onInvoiceUpdated?.(res.invoice);
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not apply credit');
+    }
+  };
 
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -254,10 +275,10 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
             <div className={`inv-settle-direction ${isCreditNote ? 'inv-settle-direction--out' : 'inv-settle-direction--in'}`}>
               <DirectionIcon aria-hidden />
               <div>
-                <strong>{isCreditNote ? 'We pay the plantation' : 'Plantation pays us'}</strong>
+                <strong>{isCreditNote ? 'Credit counts as plantation payment' : 'Plantation pays us'}</strong>
                 <span>
                   {isCreditNote
-                    ? 'Record refunds until the credit is settled'
+                    ? "Applied to that month's pre-invoice first, then to later invoices - no refunds"
                     : 'Record receipts until the balance is cleared'}
                 </span>
               </div>
@@ -301,20 +322,16 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                     <span>Credit</span>
                     <strong>{formatMoney(creditAmount)}</strong>
                   </div>
-                  {Number(invoice.credit_paid_to_invoice) > 0 ? (
+                  <div>
+                    <span>Applied as payment</span>
+                    <strong>{formatMoney(invoice.credit_paid_to_invoice)}</strong>
+                  </div>
+                  {Number(invoice.amount_paid) > 0 ? (
                     <div>
-                      <span>
-                        {invoice.credit_note_payments?.[0]?.target_invoice_no
-                          ? `Paid to #${invoice.credit_note_payments[0].target_invoice_no}`
-                          : 'Paid to pre-invoice'}
-                      </span>
-                      <strong>{formatMoney(invoice.credit_paid_to_invoice)}</strong>
+                      <span>Refunded (old)</span>
+                      <strong>{formatMoney(invoice.amount_paid)}</strong>
                     </div>
                   ) : null}
-                  <div>
-                    <span>Refunded</span>
-                    <strong>{formatMoney(invoice.amount_paid)}</strong>
-                  </div>
                 </>
               ) : (
                 <>
@@ -341,7 +358,38 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
 
           <div className="inv-settle-grid">
             <section className="inv-settle-panel">
-              {settled ? (
+              {isCreditNote ? (
+                settled ? (
+                  <div className="inv-settle-done">
+                    <FiCheckCircle aria-hidden />
+                    <div>
+                      <strong>Credit fully applied</strong>
+                      <p>The whole credit is recorded as plantation payments on the invoices listed.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="inv-settle-panel-head">
+                      <h4>Apply credit as payment</h4>
+                      <p>
+                        LKR {formatMoney(creditRemaining)} goes to the pre-invoice this credit note settles
+                        {invoice.linked_pre_invoice?.invoice_no ? ` (#${invoice.linked_pre_invoice.invoice_no})` : ''}
+                        , then to the plantation&apos;s next open invoices. Credit with no open invoice stays here and
+                        is applied automatically when the next invoice is created.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="inv-btn inv-settle-submit"
+                      disabled={applying}
+                      onClick={() => void handleApplyCredit()}
+                    >
+                      <FiPlus />
+                      {applying ? 'Applying…' : 'Apply credit'}
+                    </button>
+                  </>
+                )
+              ) : settled ? (
                 <div className="inv-settle-done">
                   <FiCheckCircle aria-hidden />
                   <div>
@@ -450,14 +498,41 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
 
             <section className="inv-settle-panel inv-settle-panel--history">
               <div className="inv-settle-panel-head">
-                <h4>{isCreditNote ? 'Refund history' : 'Payment history'}</h4>
+                <h4>{isCreditNote ? 'Applied to invoices' : 'Payment history'}</h4>
                 <p>
-                  {payments.length
-                    ? `${payments.length} record${payments.length === 1 ? '' : 's'}`
-                    : 'Nothing recorded yet'}
+                  {isCreditNote
+                    ? invoice.credit_note_payments?.length
+                      ? `${invoice.credit_note_payments.length} invoice${invoice.credit_note_payments.length === 1 ? '' : 's'}`
+                      : 'Not applied yet'
+                    : payments.length
+                      ? `${payments.length} record${payments.length === 1 ? '' : 's'}`
+                      : 'Nothing recorded yet'}
                 </p>
               </div>
-              {isLoading ? (
+              {isCreditNote ? (
+                !invoice.credit_note_payments?.length ? (
+                  <div className="inv-settle-history-empty">
+                    Invoices this credit is applied to will show here.
+                  </div>
+                ) : (
+                  <ul className="inv-settle-history">
+                    {invoice.credit_note_payments.map((a) => (
+                      <li key={a.id} className="inv-settle-history-item">
+                        <div className="inv-settle-history-main">
+                          <strong>LKR {formatMoney(a.amount)}</strong>
+                          <span>{formatDisplayDate(a.payment_date)}</span>
+                        </div>
+                        <div className="inv-settle-history-meta">
+                          <span>Paid on #{a.target_invoice_no}</span>
+                          <span>
+                            {formatDisplayDate(a.period_start)}-{formatDisplayDate(a.period_end)}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : isLoading ? (
                 <div className="inv-loading" style={{ padding: '24px 0' }}>
                   <Bars height={32} width={32} color="#1d4ed8" ariaLabel="loading" />
                 </div>

@@ -325,12 +325,16 @@ export function downloadPlantationInvoicePdf(invoice) {
     String(invoice.invoice_type) === 'credit_note' ? Number(invoice.credit_paid_to_invoice) || 0 : 0;
   if (creditPaid > 0.009) {
     // Credit note already counted as a payment on that month's invoice - show it.
-    const targetNo =
-      invoice.credit_note_payments?.[0]?.target_invoice_no || invoice.linked_pre_invoice?.invoice_no || '';
     drawTotal('CREDIT AMOUNT', `LKR ${formatMoney(invoice.credit_amount)}`, ty);
     ty += 5;
-    drawTotal(`PAID TO INV ${targetNo}`.trim(), `- ${formatMoney(creditPaid)}`, ty);
-    ty += 6;
+    const applications = invoice.credit_note_payments?.length
+      ? invoice.credit_note_payments
+      : [{ target_invoice_no: invoice.linked_pre_invoice?.invoice_no || '', amount: creditPaid }];
+    applications.forEach((a) => {
+      drawTotal(`PAID TO INV ${a.target_invoice_no || ''}`.trim(), `- ${formatMoney(a.amount)}`, ty);
+      ty += 5;
+    });
+    ty += 1;
     drawTotal('REMAINING CREDIT', `LKR ${formatMoney(invoice.credit_remaining)}`, ty, true);
   } else {
     drawTotal(

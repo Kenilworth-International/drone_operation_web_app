@@ -100,7 +100,7 @@ function InvoiceRows({
             const status = String(row.status || 'unpaid');
             const typeLabel =
               type === 'pre' ? 'Pre' : type === 'credit_note' ? 'Credit' : 'Final';
-            const payLabel = type === 'credit_note' ? 'Refund' : 'Pay';
+            const payLabel = type === 'credit_note' ? 'Apply credit' : 'Pay';
             return (
               <tr key={row.id}>
                 <td className="inv-cell-invoice" title={`#${row.invoice_no}`}>
@@ -126,7 +126,9 @@ function InvoiceRows({
                   {formatDisplayDate(row.period_start)}-{formatDisplayDate(row.period_end)}
                 </td>
                 <td className="num">{formatMoney(row.total)}</td>
-                <td className="num">{formatMoney(row.amount_paid)}</td>
+                <td className="num">
+                  {formatMoney(type === 'credit_note' ? row.credit_paid_to_invoice : row.amount_paid)}
+                </td>
                 <td className="num">
                   {type === 'credit_note' || Number(row.credit_amount) > 0
                     ? `CR ${formatMoney(
@@ -154,7 +156,7 @@ function InvoiceRows({
                         onClick={() => onPay(row)}
                         title={
                           type === 'credit_note'
-                            ? 'Record refund we pay to the plantation'
+                            ? 'Apply credit as plantation payment on invoices'
                             : 'Record payment received from the plantation'
                         }
                         aria-label={payLabel}
