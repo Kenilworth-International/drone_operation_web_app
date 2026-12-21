@@ -64,6 +64,7 @@ import SmartKpiFieldTypesPanel from './SmartKpiFieldTypesPanel';
 import LocationHierarchyPanel from './LocationHierarchyPanel';
 import FuelTypesMasterPanel from './FuelTypesMasterPanel';
 import IncidentTypesMasterPanel from './IncidentTypesMasterPanel';
+import PaymentMethodsMasterPanel from './PaymentMethodsMasterPanel';
 import IncidentEquipmentMasterPanel from './IncidentEquipmentMasterPanel';
 import JobRolesMasterPanel from './JobRolesMasterPanel';
 import { useSendMessageMutation } from '../../../api/services/authApi';
@@ -970,6 +971,7 @@ const MasterData = ({ mode = 'full' }) => {
               { key: 'maintenanceCategories', label: 'Maintenance Categories' },
               { key: 'poolRequestCategories', label: 'Pool Vehicle Request Categories' },
               { key: 'chemicals', label: 'Chemicals' },
+              { key: 'paymentMethods', label: 'Payment Methods' },
               { key: 'incidentTypes', label: 'Incident Types' },
               { key: 'incidentEquipment', label: 'Incident Equipment' },
               { key: 'jobRoles', label: 'Job Roles' },
@@ -1295,6 +1297,10 @@ const MasterData = ({ mode = 'full' }) => {
                   </table>
                 </div>
               </div>
+            )}
+
+            {selectedMasterModule === 'paymentMethods' && (
+              <PaymentMethodsMasterPanel onMessage={setQuickMessage} />
             )}
 
             {selectedMasterModule === 'incidentTypes' && (

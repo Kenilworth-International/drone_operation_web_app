@@ -20,6 +20,7 @@ import {
   useVoidPlantationInvoicePaymentMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
 import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
+import { useGetPaymentMethodsQuery } from '../../../api/services NodeJs/paymentMethodsApi';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
 
@@ -150,7 +151,19 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
 
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [method, setMethod] = useState('bank_transfer');
+  const [method, setMethod] = useState('');
+  // All methods (incl. inactive) for labelling old payments; only active ones are selectable.
+  const { data: allMethods = [] } = useGetPaymentMethodsQuery({ include_inactive: true });
+  const methodOptions = useMemo(
+    () => allMethods.filter((m) => Number(m.activated) === 1),
+    [allMethods]
+  );
+  const methodLabel = (code) =>
+    allMethods.find((m) => m.code === code)?.label || METHOD_LABELS[code] || code || '-';
+  useEffect(() => {
+    if (!methodOptions.length) return;
+    if (!methodOptions.some((m) => m.code === method)) setMethod(methodOptions[0].code);
+  }, [methodOptions, method]);
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [receiptFile, setReceiptFile] = useState(null);
@@ -365,10 +378,11 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                       <div className="inv-field">
                         <label htmlFor="pay-method">Method</label>
                         <select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value)}>
-                          <option value="bank_transfer">Bank transfer</option>
-                          <option value="cheque">Cheque</option>
-                          <option value="card">Card</option>
-                          <option value="cash">Cash</option>
+                          {methodOptions.map((m) => (
+                            <option key={m.code} value={m.code}>
+                              {m.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -451,7 +465,7 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                         <span>{formatDisplayDate(p.payment_date)}</span>
                       </div>
                       <div className="inv-settle-history-meta">
-                        <span>{METHOD_LABELS[p.payment_method] || p.payment_method || '-'}</span>
+                        <span>{methodLabel(p.payment_method)}</span>
                         {p.payment_reference ? <span>{p.payment_reference}</span> : null}
                         {p.payment_receipt_image_url ? (
                           <a href={p.payment_receipt_image_url} target="_blank" rel="noreferrer">

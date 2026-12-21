@@ -96,7 +96,7 @@ export const baseApi = createApi({
     'DayEndProcess', 'PlansCompletionStats',
     // Others
     'Calendar', 'Reasons', 'ASC', 'Chemicals', 'TimeOfDays', 'HrMasterOptions',
-    'IncidentTypes', 'IncidentEquipment',
+    'IncidentTypes', 'IncidentEquipment', 'PaymentMethods',
     // HR Leave and Attendance
     'HrLeave', 'HrLeaveAdmin', 'HrLeaveOps', 'HrAttendance', 'HrRoster', 'KpiDefinitions', 'KpiRatingBands', 'KpiLeaderboard', 'SmartKpiTemplates', 'SmartKpiFieldTypes', 'SmartKpiReviews', 'SmartKpiScopeStatus', 'HrmDashboard',
     'WfhMonitoring',
