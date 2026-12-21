@@ -277,18 +277,42 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                   <span>{formatMoney(invoice.prior_credit_applied)}</span>
                 </div>
               ) : null}
+              {String(invoice.invoice_type) === 'credit_note' &&
+              Number(invoice.credit_paid_to_invoice) > 0 ? (
+                <>
+                  <div>
+                    <span>CREDIT AMOUNT</span>
+                    <span>{formatMoney(invoice.credit_amount)}</span>
+                  </div>
+                  <div>
+                    <span>
+                      PAID TO INV{' '}
+                      {invoice.credit_note_payments?.[0]?.target_invoice_no ||
+                        invoice.linked_pre_invoice?.invoice_no ||
+                        ''}
+                    </span>
+                    <span>- {formatMoney(invoice.credit_paid_to_invoice)}</span>
+                  </div>
+                </>
+              ) : null}
               <div className="total-line">
                 <span>
-                  {String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
-                    ? 'CREDIT AMOUNT'
-                    : 'BALANCE DUE'}
+                  {String(invoice.invoice_type) === 'credit_note' &&
+                  Number(invoice.credit_paid_to_invoice) > 0
+                    ? 'REMAINING CREDIT'
+                    : String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
+                      ? 'CREDIT AMOUNT'
+                      : 'BALANCE DUE'}
                 </span>
                 <span className="balance-due-amount">
                   LKR{' '}
                   {formatMoney(
-                    String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
-                      ? invoice.credit_amount
-                      : invoice.balance_due ?? invoice.total
+                    String(invoice.invoice_type) === 'credit_note' &&
+                      Number(invoice.credit_paid_to_invoice) > 0
+                      ? invoice.credit_remaining
+                      : String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
+                        ? invoice.credit_amount
+                        : invoice.balance_due ?? invoice.total
                   )}
                 </span>
               </div>

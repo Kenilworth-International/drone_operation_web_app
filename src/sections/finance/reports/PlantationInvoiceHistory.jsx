@@ -48,6 +48,7 @@ const METHOD_LABELS = {
   cheque: 'Cheque',
   card: 'Card',
   cash: 'Cash',
+  credit_note: 'Credit note',
 };
 
 export function ConfirmDialog({
@@ -300,6 +301,16 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                     <span>Credit</span>
                     <strong>{formatMoney(creditAmount)}</strong>
                   </div>
+                  {Number(invoice.credit_paid_to_invoice) > 0 ? (
+                    <div>
+                      <span>
+                        {invoice.credit_note_payments?.[0]?.target_invoice_no
+                          ? `Paid to #${invoice.credit_note_payments[0].target_invoice_no}`
+                          : 'Paid to pre-invoice'}
+                      </span>
+                      <strong>{formatMoney(invoice.credit_paid_to_invoice)}</strong>
+                    </div>
+                  ) : null}
                   <div>
                     <span>Refunded</span>
                     <strong>{formatMoney(invoice.amount_paid)}</strong>
@@ -473,14 +484,20 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                           </a>
                         ) : null}
                       </div>
-                      <button
-                        type="button"
-                        className="inv-btn inv-btn--ghost inv-btn--danger-ghost inv-settle-void"
-                        disabled={voiding}
-                        onClick={() => setVoidPaymentId(p.id)}
-                      >
-                        Void
-                      </button>
+                      {p.source_credit_note_id ? (
+                        <span className="inv-settle-history-meta" title="Void the credit note to reverse this">
+                          From credit note
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="inv-btn inv-btn--ghost inv-btn--danger-ghost inv-settle-void"
+                          disabled={voiding}
+                          onClick={() => setVoidPaymentId(p.id)}
+                        >
+                          Void
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

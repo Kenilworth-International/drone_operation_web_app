@@ -321,12 +321,25 @@ export function downloadPlantationInvoicePdf(invoice) {
   }
   const isCredit =
     String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0;
-  drawTotal(
-    isCredit ? 'CREDIT AMOUNT' : 'BALANCE DUE',
-    `LKR ${formatMoney(isCredit ? invoice.credit_amount : invoice.balance_due ?? invoice.total)}`,
-    ty,
-    true
-  );
+  const creditPaid =
+    String(invoice.invoice_type) === 'credit_note' ? Number(invoice.credit_paid_to_invoice) || 0 : 0;
+  if (creditPaid > 0.009) {
+    // Credit note already counted as a payment on that month's invoice - show it.
+    const targetNo =
+      invoice.credit_note_payments?.[0]?.target_invoice_no || invoice.linked_pre_invoice?.invoice_no || '';
+    drawTotal('CREDIT AMOUNT', `LKR ${formatMoney(invoice.credit_amount)}`, ty);
+    ty += 5;
+    drawTotal(`PAID TO INV ${targetNo}`.trim(), `- ${formatMoney(creditPaid)}`, ty);
+    ty += 6;
+    drawTotal('REMAINING CREDIT', `LKR ${formatMoney(invoice.credit_remaining)}`, ty, true);
+  } else {
+    drawTotal(
+      isCredit ? 'CREDIT AMOUNT' : 'BALANCE DUE',
+      `LKR ${formatMoney(isCredit ? invoice.credit_amount : invoice.balance_due ?? invoice.total)}`,
+      ty,
+      true
+    );
+  }
 
   y = Math.max(y + noticeLines.length * 3.5, ty) + 8;
 
