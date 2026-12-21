@@ -631,6 +631,59 @@ export default function CreatePlantationInvoiceModal({
     isFinal && coverage > 0 && Number.isFinite(previewNet) && previewNet < -0.009;
   const m2MonthLabel = formatMonthLabel(draft?.m2_period_start);
 
+  /** Credit note only: what the pre-invoice charged vs actual work, split into services / fuel / taxes. */
+  const creditBreakdown = (() => {
+    const pre = draft?.linked_pre_invoice;
+    if (!isCreditNote || !preview || !displayDraft || !pre || pre.subtotal == null) return null;
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const actualFuel = r2(
+      (displayDraft.line_items || [])
+        .filter((li) => li && li.line_type === 'fuel_surcharge')
+        .reduce((s, li) => s + (Number(li.amount) || 0), 0)
+    );
+    const actualServices = r2((displayDraft.subtotal || 0) - actualFuel);
+    const preFuel = r2(pre.fuel_amount);
+    const preServices = r2((Number(pre.subtotal) || 0) - preFuel);
+
+    const rows = [
+      { key: 'services', label: 'Services (Ha)', pre: preServices, actual: actualServices },
+      { key: 'fuel', label: 'Fuel surcharge', pre: preFuel, actual: actualFuel },
+    ];
+
+    const actualTaxById = new Map(
+      (preview.tax_lines || []).map((t) => [String(t.tax_type_id), t])
+    );
+    const seen = new Set();
+    (pre.tax_lines || []).forEach((t) => {
+      const id = String(t.tax_type_id);
+      seen.add(id);
+      rows.push({
+        key: `tax-${id}`,
+        label: t.tax_name || 'Tax',
+        pre: r2(t.tax_amount),
+        actual: r2(actualTaxById.get(id)?.tax_amount),
+        isTax: true,
+      });
+    });
+    (preview.tax_lines || []).forEach((t) => {
+      const id = String(t.tax_type_id);
+      if (seen.has(id)) return;
+      rows.push({ key: `tax-${id}`, label: t.tax_name || 'Tax', pre: 0, actual: r2(t.tax_amount), isTax: true });
+    });
+
+    const withReturned = rows.map((row) => ({ ...row, returned: r2(row.pre - row.actual) }));
+    const componentsReturned = r2(withReturned.reduce((s, row) => s + row.returned, 0));
+    const creditAmount = r2(Math.abs(previewNet || 0));
+    const other = r2(creditAmount - componentsReturned);
+    return {
+      rows: withReturned,
+      preTotal: r2(pre.total),
+      actualTotal: r2(preview.total),
+      other,
+      creditAmount,
+    };
+  })();
+
   const handleFuelCategoryChange = (e) => {
     const id = e.target.value;
     setSelectedFuelCategoryId(id);
@@ -1376,6 +1429,53 @@ export default function CreatePlantationInvoiceModal({
                           </span>
                           <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
                         </div>
+                        {creditBreakdown ? (
+                          <div className="inv-credit-breakdown">
+                            <div className="inv-credit-breakdown__title">
+                              Credit breakdown — what is returned
+                            </div>
+                            <table className="inv-credit-breakdown__table">
+                              <thead>
+                                <tr>
+                                  <th />
+                                  <th className="num">Pre-invoice</th>
+                                  <th className="num">Actual</th>
+                                  <th className="num">Returned</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {creditBreakdown.rows.map((row) => (
+                                  <tr key={row.key}>
+                                    <td>{row.label}</td>
+                                    <td className="num">{formatMoney(row.pre)}</td>
+                                    <td className="num">{formatMoney(row.actual)}</td>
+                                    <td className="num inv-credit-breakdown__ret">
+                                      {formatMoney(row.returned)}
+                                    </td>
+                                  </tr>
+                                ))}
+                                {Math.abs(creditBreakdown.other) > 0.009 ? (
+                                  <tr>
+                                    <td colSpan={3}>Other adjustments (payments / prior credit)</td>
+                                    <td className="num inv-credit-breakdown__ret">
+                                      {formatMoney(creditBreakdown.other)}
+                                    </td>
+                                  </tr>
+                                ) : null}
+                              </tbody>
+                              <tfoot>
+                                <tr>
+                                  <td>Full total</td>
+                                  <td className="num">{formatMoney(creditBreakdown.preTotal)}</td>
+                                  <td className="num">{formatMoney(creditBreakdown.actualTotal)}</td>
+                                  <td className="num inv-credit-breakdown__ret">
+                                    {formatMoney(creditBreakdown.creditAmount)}
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        ) : null}
                       </>
                     ) : (
                       <div className="balance">

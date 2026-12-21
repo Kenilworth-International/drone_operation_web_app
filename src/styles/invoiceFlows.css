@@ -1339,6 +1339,60 @@
   gap: 2px;
 }
 
+/* Credit note: returned services / fuel / taxes */
+.inv-credit-breakdown {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.inv-credit-breakdown__title {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a3412;
+}
+
+.inv-credit-breakdown__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #334155;
+}
+
+.inv-credit-breakdown__table th {
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #64748b;
+  text-align: left;
+}
+
+.inv-credit-breakdown__table td {
+  padding: 3px 6px;
+  border-top: 1px solid #eef2f7;
+}
+
+.inv-credit-breakdown__table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inv-credit-breakdown__ret {
+  font-weight: 700;
+  color: #9a3412;
+}
+
+.inv-credit-breakdown__table tfoot td {
+  border-top: 2px solid #cbd5e1;
+  font-weight: 700;
+  color: #0f172a;
+}
+
 .inv-create-table-wrap {
   min-width: 0;
   overflow: auto;
