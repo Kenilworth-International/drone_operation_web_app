@@ -57,6 +57,27 @@ function fuelCategoryPrice(category) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** "Select all" checkbox with an indeterminate state when only some items are ticked. */
+function SelectAllToggle({ total, selected, onChange, label = 'Select all' }) {
+  const allOn = total > 0 && selected >= total;
+  const some = selected > 0 && selected < total;
+  return (
+    <label className="inv-email-recipients__all">
+      <input
+        type="checkbox"
+        checked={allOn}
+        ref={(el) => {
+          if (el) el.indeterminate = some;
+        }}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        {label} ({selected}/{total})
+      </span>
+    </label>
+  );
+}
+
 function computePreviewTaxes(subtotal, taxTypes, selectedIds) {
   const selected = taxTypes.filter((t) => selectedIds.includes(Number(t.id)));
   const sorted = [...selected].sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
@@ -734,6 +755,45 @@ export default function CreatePlantationInvoiceModal({
     }
     return `Enter the LKR/L price for ${monthLabel} (editable).`;
   }, [fuelPriceSource, fuelSourceInvoiceNo, billingMonth]);
+
+  // Email recipients: select / clear a whole group (plantation or one estate) or everyone at once
+  const setPlantationContactsAll = (checked) => {
+    setSelectedPlantationContactIds(
+      checked ? (emailRecipients?.plantationContacts || []).map((c) => c.id) : []
+    );
+  };
+  const setEstateContactsAll = (est, checked) => {
+    setSelectedEstateContactIds((prev) => ({
+      ...prev,
+      [est.estateId]: checked ? (est.contacts || []).map((c) => c.id) : [],
+    }));
+  };
+  const setEveryoneContacts = (checked) => {
+    setPlantationContactsAll(checked);
+    setSelectedEstateContactIds(
+      Object.fromEntries(
+        (emailRecipients?.estates || []).map((est) => [
+          est.estateId,
+          checked ? (est.contacts || []).map((c) => c.id) : [],
+        ])
+      )
+    );
+  };
+  const allContactCount =
+    (emailRecipients?.plantationContacts || []).length +
+    (emailRecipients?.estates || []).reduce((s, est) => s + (est.contacts || []).length, 0);
+  const allSelectedContactCount =
+    (emailRecipients?.plantationContacts || []).filter((c) =>
+      selectedPlantationContactIds.includes(c.id)
+    ).length +
+    (emailRecipients?.estates || []).reduce(
+      (s, est) =>
+        s +
+        (est.contacts || []).filter((c) =>
+          (selectedEstateContactIds[est.estateId] || []).includes(c.id)
+        ).length,
+      0
+    );
 
   const toggleTax = (id) => {
     setSelectedTaxIds((prev) =>
@@ -1503,6 +1563,14 @@ export default function CreatePlantationInvoiceModal({
                     </span>
                   </label>
                   {sendEmail ? (
+                    <SelectAllToggle
+                      label="Select all contacts (plantation + all estates)"
+                      total={allContactCount}
+                      selected={allSelectedContactCount}
+                      onChange={setEveryoneContacts}
+                    />
+                  ) : null}
+                  {sendEmail ? (
                     <div className="inv-email-recipients__lists">
                       <div className="inv-email-recipients__group">
                         <div className="inv-email-recipients__group-head">
@@ -1552,6 +1620,16 @@ export default function CreatePlantationInvoiceModal({
                             No bill-enabled plantation contacts
                           </p>
                         ) : (
+                          <>
+                          <SelectAllToggle
+                            total={(emailRecipients.plantationContacts || []).length}
+                            selected={
+                              (emailRecipients.plantationContacts || []).filter((c) =>
+                                selectedPlantationContactIds.includes(c.id)
+                              ).length
+                            }
+                            onChange={setPlantationContactsAll}
+                          />
                           <ul className="inv-email-recipients__ul">
                             {(emailRecipients.plantationContacts || []).map((c) => (
                               <li key={`p-${c.id}`}>
@@ -1574,6 +1652,7 @@ export default function CreatePlantationInvoiceModal({
                               </li>
                             ))}
                           </ul>
+                          </>
                         )}
                       </div>
                       {(emailRecipients?.estates || []).map((est) => {
@@ -1636,6 +1715,16 @@ export default function CreatePlantationInvoiceModal({
                                 No bill-enabled estate contacts
                               </p>
                             ) : (
+                              <>
+                              <SelectAllToggle
+                                total={(est.contacts || []).length}
+                                selected={
+                                  (est.contacts || []).filter((c) =>
+                                    (selectedEstateContactIds[est.estateId] || []).includes(c.id)
+                                  ).length
+                                }
+                                onChange={(checked) => setEstateContactsAll(est, checked)}
+                              />
                               <ul className="inv-email-recipients__ul">
                                 {(est.contacts || []).map((c) => (
                                   <li key={`e-${est.estateId}-${c.id}`}>
@@ -1664,6 +1753,7 @@ export default function CreatePlantationInvoiceModal({
                                   </li>
                                 ))}
                               </ul>
+                              </>
                             )}
                           </div>
                         );

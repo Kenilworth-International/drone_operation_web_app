@@ -1581,6 +1581,25 @@
   line-height: 1.35;
 }
 
+.inv-email-recipients__all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e3a8a;
+  cursor: pointer;
+}
+
+.inv-email-recipients__all input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
 .inv-email-recipients__ul {
   list-style: none;
   margin: 0;
