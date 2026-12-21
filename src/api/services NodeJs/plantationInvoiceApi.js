@@ -349,6 +349,22 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['PlantationInvoiceEmails'],
     }),
+    getPlantationLedger: builder.query({
+      queryFn: async ({ plantation_id, end_date }) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/plantation-invoices/ledger',
+            method: 'POST',
+            body: { plantation_id, end_date },
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      providesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
+    }),
   }),
 });
 
@@ -375,4 +391,5 @@ export const {
   useSendWorkSummaryEmailMutation,
   useListPlantationInvoiceEmailHistoryQuery,
   useRetryPlantationInvoiceEmailMutation,
+  useGetPlantationLedgerQuery,
 } = plantationInvoiceApi;

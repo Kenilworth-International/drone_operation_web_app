@@ -9,6 +9,7 @@ import {
 import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
 import PlantationInvoicePrint from './PlantationInvoicePrint';
 import { PaymentDrawer } from './PlantationInvoiceHistory';
+import PlantationLedger from './PlantationLedger';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
 
@@ -176,7 +177,7 @@ export default function PlantationInvoicePayments() {
   const [triggerPlantationsList] = useLazyGetPlantationsListQuery();
   const [plantations, setPlantations] = useState([]);
   const now = useMemo(() => new Date(), []);
-  const [view, setView] = useState('pending'); // pending | paid
+  const [view, setView] = useState('pending'); // pending | paid | ledger
   const [yearFilter, setYearFilter] = useState(() => String(now.getFullYear()));
   const [monthFilter, setMonthFilter] = useState(() => String(now.getMonth() + 1));
   const [plantationFilter, setPlantationFilter] = useState('');
@@ -291,8 +292,24 @@ export default function PlantationInvoicePayments() {
             <small>Monthly paid invoices</small>
           </span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'ledger'}
+          className={`inv-flow-tab${view === 'ledger' ? ' inv-flow-tab--active' : ''}`}
+          onClick={() => setView('ledger')}
+        >
+          <span className="inv-flow-tab-meta">
+            <span>Ledger balances</span>
+            <small>Plantation statement from A/C 1030</small>
+          </span>
+        </button>
       </div>
 
+      {view === 'ledger' ? <PlantationLedger plantations={plantations} /> : null}
+
+      {view !== 'ledger' ? (
+      <>
       <div className="inv-panel inv-panel-pad" style={{ marginBottom: 14 }}>
         <div className="inv-toolbar">
           <div className="inv-toolbar-fields">
@@ -404,6 +421,8 @@ export default function PlantationInvoicePayments() {
           }
         />
       )}
+      </>
+      ) : null}
 
       {paymentInvoice ? (
         <PaymentDrawer
