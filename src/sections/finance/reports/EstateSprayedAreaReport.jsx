@@ -177,6 +177,7 @@ const EstateSprayedAreaReport = ({
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [invoiceWorkSummaryRows, setInvoiceWorkSummaryRows] = useState([]);
     const [invoiceDocKind, setInvoiceDocKind] = useState('final_invoice');
+    const [docKindLoading, setDocKindLoading] = useState(false);
     /** Paid pre (incl. M-2 applied on pre) exists even when work summary has no spray rows. */
     const [zeroSprayCreditAvailable, setZeroSprayCreditAvailable] = useState(false);
     const [localPreviewInvoice, setLocalPreviewInvoice] = useState(null);
@@ -346,9 +347,11 @@ const EstateSprayedAreaReport = ({
         if (!selectedPlantation || !selectedEstates.length || !periodStart || !periodEnd) {
             setInvoiceDocKind('final_invoice');
             setZeroSprayCreditAvailable(false);
+            setDocKindLoading(false);
             return undefined;
         }
         let cancelled = false;
+        setDocKindLoading(true);
         const timer = setTimeout(() => {
             void (async () => {
                 try {
@@ -378,6 +381,8 @@ const EstateSprayedAreaReport = ({
                         setInvoiceDocKind('final_invoice');
                         setZeroSprayCreditAvailable(false);
                     }
+                } finally {
+                    if (!cancelled) setDocKindLoading(false);
                 }
             })();
         }, 350);
@@ -1405,21 +1410,27 @@ const EstateSprayedAreaReport = ({
                                     <button
                                         type="button"
                                         onClick={openInvoiceModal}
+                                        disabled={docKindLoading}
+                                        aria-busy={docKindLoading}
                                         className={`finance-btn-invoice-work-summary flex items-center${
-                                            invoiceDocKind === 'credit_note'
+                                            !docKindLoading && invoiceDocKind === 'credit_note'
                                                 ? ' finance-btn-credit-note-work-summary'
                                                 : ''
                                         }`}
                                         title={
-                                            invoiceDocKind === 'credit_note'
-                                                ? 'Pre-invoice coverage exceeds sprayed work — create a credit note for the unused balance'
-                                                : 'Create settlement invoice (balance if pre exists, otherwise full)'
+                                            docKindLoading
+                                                ? 'Checking pre-invoice coverage…'
+                                                : invoiceDocKind === 'credit_note'
+                                                  ? 'Pre-invoice coverage exceeds sprayed work — create a credit note for the unused balance'
+                                                  : 'Create settlement invoice (balance if pre exists, otherwise full)'
                                         }
                                     >
                                         <FiFileText />
-                                        {invoiceDocKind === 'credit_note'
-                                            ? 'Create Credit Note'
-                                            : 'Create Settlement Invoice'}
+                                        {docKindLoading
+                                            ? 'Checking…'
+                                            : invoiceDocKind === 'credit_note'
+                                              ? 'Create Credit Note'
+                                              : 'Create Settlement Invoice'}
                                     </button>
                                 </>
                         )}
