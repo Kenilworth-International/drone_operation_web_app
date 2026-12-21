@@ -1182,19 +1182,10 @@ export default function CreatePlantationInvoiceModal({
                     aria-readonly="true"
                     title={
                       isCreditNote
-                        ? 'Credit notes use CN66, CN134, … (separate from settlement invoice numbers).'
+                        ? 'Credit notes use CN47, CN48, … (separate from settlement invoice numbers).'
                         : 'Format: YYMMM_CODE_#### (e.g. 26NOV_BTE_0001). Assigned on create.'
                     }
                   />
-                  {isCreditNote ? (
-                    <small style={{ color: '#64748b', display: 'block', marginTop: 4 }}>
-                      Credit notes use CN## (not the settlement invoice number style).
-                    </small>
-                  ) : !draft?.plantation?.plantation_code ? (
-                    <small style={{ color: '#b45309', display: 'block', marginTop: 4 }}>
-                      Set plantation code under Corporate Customer before creating.
-                    </small>
-                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="inv-date">Invoice Date</label>
