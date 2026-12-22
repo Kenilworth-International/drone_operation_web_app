@@ -206,6 +206,47 @@ export const mappingHierarchyApi = baseApi.injectEndpoints({
       invalidatesTags: ['Plantations'],
     }),
 
+    // Estate-based invoicing: opening balance per estate (same set-once / lock rules)
+    listEstateInitialBalances: builder.query({
+      queryFn: async (plantationId) =>
+        nodeBackendBaseQuery(
+          {
+            url: '/api/mapping-hierarchy/estates/initial-balance/list',
+            method: 'POST',
+            body: { plantation_id: plantationId },
+          },
+          {},
+          {}
+        ),
+      providesTags: ['Plantations'],
+    }),
+
+    setEstateInitialBalance: builder.mutation({
+      queryFn: async (data) =>
+        nodeBackendBaseQuery(
+          { url: '/api/mapping-hierarchy/estates/initial-balance/set', method: 'POST', body: data },
+          {},
+          {}
+        ),
+      invalidatesTags: (_r, _e, data) => [
+        'Plantations',
+        { type: 'BillContacts', id: `estates-${data?.plantation_id}` },
+      ],
+    }),
+
+    setEstateInitialBalanceEditable: builder.mutation({
+      queryFn: async (data) =>
+        nodeBackendBaseQuery(
+          { url: '/api/mapping-hierarchy/estates/initial-balance/editable', method: 'POST', body: data },
+          {},
+          {}
+        ),
+      invalidatesTags: (_r, _e, data) => [
+        'Plantations',
+        { type: 'BillContacts', id: `estates-${data?.plantation_id}` },
+      ],
+    }),
+
     updateMappingPlantation: builder.mutation({
       queryFn: async (data) => {
         const result = await nodeBackendBaseQuery(
@@ -1009,6 +1050,9 @@ export const {
   useListPlantationInitialBalancesQuery,
   useSetPlantationInitialBalanceMutation,
   useSetPlantationInitialBalanceEditableMutation,
+  useListEstateInitialBalancesQuery,
+  useSetEstateInitialBalanceMutation,
+  useSetEstateInitialBalanceEditableMutation,
   useGetMappingPlantationsQuery,
   useGetMappingPlantationQuery,
   useGetMappingPlantationsByGroupQuery,

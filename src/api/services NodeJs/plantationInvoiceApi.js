@@ -127,19 +127,23 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
     listPlantationInvoices: builder.query({
       queryFn: async ({
         plantation_id,
+        estate_id,
         invoice_type,
         status,
         year,
         month,
+        months,
         include_voided,
         limit,
       } = {}) => {
         const qs = new URLSearchParams();
         if (plantation_id) qs.set('plantation_id', String(plantation_id));
+        if (estate_id) qs.set('estate_id', String(estate_id));
         if (invoice_type) qs.set('invoice_type', String(invoice_type));
         if (status) qs.set('status', String(status));
         if (year) qs.set('year', String(year));
         if (month) qs.set('month', String(month));
+        if (months) qs.set('months', String(months));
         if (include_voided) qs.set('include_voided', '1');
         if (limit) qs.set('limit', String(limit));
         const suffix = qs.toString() ? `?${qs.toString()}` : '';
@@ -362,12 +366,12 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
     }),
     getPlantationLedger: builder.query({
-      queryFn: async ({ plantation_id, end_date }) => {
+      queryFn: async ({ plantation_id, estate_id, end_date }) => {
         const result = await nodeBackendBaseQuery(
           {
             url: '/api/plantation-invoices/ledger',
             method: 'POST',
-            body: { plantation_id, end_date },
+            body: { plantation_id, estate_id: estate_id || undefined, end_date },
           },
           {},
           {}

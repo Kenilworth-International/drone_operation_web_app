@@ -513,7 +513,7 @@ const EstateSprayedAreaReport = ({
         const fetchPlantations = async () => {
             try {
                 setListLoading(true);
-                const result = await triggerPlantationsList(undefined, true);
+                const result = await triggerPlantationsList(undefined, !allowInvoiceCreate);
                 const data = extractListData(result?.data);
                 setPlantations(data);
                 setError(null);
@@ -690,6 +690,15 @@ const EstateSprayedAreaReport = ({
     }, [selectedPlantation, selectedMonth, estatesKey]);
 
 
+    // Settlement / credit note for an estate-based plantation (e.g. Agalawatta): one estate per document.
+    const selectedPlantationRow = (Array.isArray(plantations) ? plantations : []).find(
+        (p) => Number(p.id) === Number(selectedPlantation)
+    );
+    const estateInvoicing =
+        selectedPlantationRow?.plantation_invoicing != null &&
+        Number(selectedPlantationRow.plantation_invoicing) === 0;
+    const singleEstateMode = allowInvoiceCreate && estateInvoicing;
+
     const handlePlantationSelect = (id) => {
         const nextId = Number(id) || null;
         if (!nextId || selectedPlantation === nextId) return;
@@ -711,6 +720,10 @@ const EstateSprayedAreaReport = ({
     };
 
     const handleCheckboxChange = (estateId) => {
+        if (singleEstateMode) {
+            setSelectedEstates([estateId]);
+            return;
+        }
         setSelectedEstates(prev =>
             prev.includes(estateId)
                 ? prev.filter(id => id !== estateId)
@@ -1466,26 +1479,29 @@ const EstateSprayedAreaReport = ({
                         <div className="finance-estates-panel-work-summary" role="group" aria-labelledby="estate-selection">
                             <div className="finance-estates-panel-header-work-summary">
                                 <span id="estate-selection" className="finance-estates-panel-title-work-summary">
-                                    Estates
+                                    {singleEstateMode ? 'Estate (invoiced per estate - pick one)' : 'Estates'}
                                 </span>
-                                <label className="finance-select-all-inline-work-summary" htmlFor="select-all">
-                                    <input
-                                        type="checkbox"
-                                        id="select-all"
-                                        checked={
-                                            safeEstates.length > 0 &&
-                                            selectedEstates.length === safeEstates.length
-                                        }
-                                        onChange={handleSelectAll}
-                                    />
-                                    Select all
-                                </label>
+                                {singleEstateMode ? null : (
+                                    <label className="finance-select-all-inline-work-summary" htmlFor="select-all">
+                                        <input
+                                            type="checkbox"
+                                            id="select-all"
+                                            checked={
+                                                safeEstates.length > 0 &&
+                                                selectedEstates.length === safeEstates.length
+                                            }
+                                            onChange={handleSelectAll}
+                                        />
+                                        Select all
+                                    </label>
+                                )}
                             </div>
                             <div className="finance-estates-list-work-summary">
                                 {safeEstates.map((estate) => (
                                     <div key={estate.id} className="estate-item-fin-work-summary">
                                         <input
-                                            type="checkbox"
+                                            type={singleEstateMode ? 'radio' : 'checkbox'}
+                                            name={singleEstateMode ? 'settlement-estate' : undefined}
                                             id={`estate-${estate.id}`}
                                             checked={selectedEstates.includes(estate.id)}
                                             onChange={() => handleCheckboxChange(estate.id)}

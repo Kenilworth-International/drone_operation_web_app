@@ -15,6 +15,7 @@ import {
   useGetEstateBillDetailQuery,
   useUpdateEstateBillProfileMutation,
 } from '../../../api/services NodeJs/billContactsApi';
+import { useSetEstateInitialBalanceMutation } from '../../../api/services NodeJs/mappingHierarchyApi';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
@@ -758,8 +759,85 @@ function EstateDetailPanel({ estateId }) {
   );
 }
 
+const ESTATE_BALANCE_AS_OF = '2026-11-01';
+
+function formatBalanceAmount(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Estate-based invoicing: opening balance (A/C 1030) per estate, set once then locked. */
+function EstateInitialBalanceCard({ estate, plantationId }) {
+  const [setEstateBalance, { isLoading: saving }] = useSetEstateInitialBalanceMutation();
+  const isSet = estate?.initial_balance_1030 != null;
+  const locked = isSet && Number(estate.initial_balance_1030_locked) === 1;
+  const [value, setValue] = useState(isSet ? String(estate.initial_balance_1030) : '');
+
+  useEffect(() => {
+    setValue(isSet ? String(estate.initial_balance_1030) : '');
+  }, [estate?.id, estate?.initial_balance_1030, isSet]);
+
+  const save = async () => {
+    const raw = String(value ?? '').trim();
+    const n = Number(raw);
+    if (raw === '' || !Number.isFinite(n)) {
+      toast.error('Enter the initial balance amount');
+      return;
+    }
+    const ok = window.confirm(
+      `Save initial balance LKR ${formatBalanceAmount(n)} for ${estate.estate}?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`
+    );
+    if (!ok) return;
+    try {
+      await setEstateBalance({ id: estate.id, plantation_id: plantationId, initial_balance_1030: n }).unwrap();
+      toast.success('Estate initial balance saved and locked');
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not save initial balance');
+    }
+  };
+
+  return (
+    <section className="cc-estate-detail__card cc-estate-balance">
+      <div className="cc-estate-detail__card-head">
+        <div>
+          <h3>Initial balance (A/C 1030)</h3>
+          <span className="cc-estate-detail__id">
+            Opening balance as of {ESTATE_BALANCE_AS_OF} · this plantation is invoiced per estate
+          </span>
+        </div>
+        {isSet ? (
+          <span className={`cc-estate-balance__state${locked ? ' is-locked' : ''}`}>
+            {locked ? 'Locked' : 'Editing enabled by ICT'}
+          </span>
+        ) : null}
+      </div>
+      {locked ? (
+        <p className="cc-estate-balance__value">LKR {formatBalanceAmount(estate.initial_balance_1030)}</p>
+      ) : (
+        <div className="cc-estate-balance__form">
+          <input
+            className="cc-input"
+            type="number"
+            step="0.01"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="0.00"
+            aria-label={`Initial balance for ${estate.estate}`}
+          />
+          <button type="button" className="cc-btn cc-btn--primary" disabled={saving} onClick={() => void save()}>
+            <FaSave aria-hidden /> {saving ? 'Saving…' : 'Save & lock'}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function PlantationEstatesDrawer({ plantation, open, onClose }) {
   const plantationId = plantation?.id;
+  const estateInvoicing =
+    plantation?.plantation_invoicing != null && Number(plantation.plantation_invoicing) === 0;
   const { data, isLoading, isFetching } = useListEstatesForPlantationBillQuery(plantationId, {
     skip: !open || !plantationId,
   });
@@ -799,7 +877,10 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
             <h2 id="cc-estates-drawer-title">
               {plantation.plantation || plantation.name || `Plantation #${plantation.id}`}
             </h2>
-            <p>Estates · contacts, people, address & phone</p>
+            <p>
+              Estates · contacts, people, address & phone
+              {estateInvoicing ? ' · invoiced per estate (initial balance per estate)' : ''}
+            </p>
           </div>
           <button type="button" className="cc-btn cc-btn--ghost" onClick={onClose}>
             Close
@@ -824,14 +905,28 @@ export function PlantationEstatesDrawer({ plantation, open, onClose }) {
               >
                 <span className="cc-estates-drawer__estate-name">{e.estate}</span>
                 <span className="cc-estates-drawer__estate-meta">
-                  {[e.telephone, e.email].filter(Boolean).join(' · ') || `ID ${e.id}`}
+                  {estateInvoicing
+                    ? e.initial_balance_1030 != null
+                      ? `Balance ${formatBalanceAmount(e.initial_balance_1030)}${
+                          Number(e.initial_balance_1030_locked) === 1 ? ' 🔒' : ''
+                        }`
+                      : 'Initial balance not set'
+                    : [e.telephone, e.email].filter(Boolean).join(' · ') || `ID ${e.id}`}
                 </span>
               </button>
             ))}
           </nav>
           <div className="cc-estates-drawer__editor">
             {activeEstateId && estates.some((e) => Number(e.id) === Number(activeEstateId)) ? (
-              <EstateDetailPanel key={`estate-${plantationId}-${activeEstateId}`} estateId={activeEstateId} />
+              <>
+                {estateInvoicing ? (
+                  <EstateInitialBalanceCard
+                    estate={estates.find((e) => Number(e.id) === Number(activeEstateId))}
+                    plantationId={plantationId}
+                  />
+                ) : null}
+                <EstateDetailPanel key={`estate-${plantationId}-${activeEstateId}`} estateId={activeEstateId} />
+              </>
             ) : isLoading || isFetching ? (
               <CcLoading label="Loading estate details…" />
             ) : (

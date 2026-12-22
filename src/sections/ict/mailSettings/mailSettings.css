@@ -169,7 +169,7 @@
   flex: 0 0 auto;
   margin-top: auto;
   padding-top: 8px;
-  /* Clear fixed build-info-footer (bottom-right) so actions stay fully visible */
+  /* Clear fixed build-info-footer (bottom-left) so actions stay fully visible */
   padding-bottom: 48px;
   position: relative;
   z-index: 2;

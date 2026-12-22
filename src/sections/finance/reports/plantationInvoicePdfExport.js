@@ -207,11 +207,20 @@ export function downloadPlantationInvoicePdf(invoice) {
 
   doc.setFont('helvetica', 'normal');
   let rowY = partiesY + 5;
-  if (invoice.plantation_name) {
+  // Estate-based invoices are addressed to the estate, with the plantation as a sub-line.
+  const partyName = invoice.bill_to_name || invoice.plantation_name;
+  if (partyName) {
     doc.setFont('helvetica', 'bold');
-    doc.text(invoice.plantation_name, billColX, rowY);
-    doc.text(invoice.plantation_name, shipColX, rowY);
+    doc.text(String(partyName), billColX, rowY);
+    doc.text(String(partyName), shipColX, rowY);
     doc.setFont('helvetica', 'normal');
+    rowY += 4;
+  }
+  if (invoice.bill_to_name && invoice.plantation_name) {
+    doc.setFontSize(8);
+    doc.text(String(invoice.plantation_name), billColX, rowY);
+    doc.text(String(invoice.plantation_name), shipColX, rowY);
+    doc.setFontSize(9);
     rowY += 4;
   }
   const billLines = invoice.bill_to_lines?.length

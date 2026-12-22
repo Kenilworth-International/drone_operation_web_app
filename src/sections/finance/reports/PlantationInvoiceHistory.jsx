@@ -560,7 +560,7 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                         ) : null}
                       </div>
                       {p.source_credit_note_id ? (
-                        <span className="inv-settle-history-meta" title="Void the credit note to reverse this">
+                        <span className="inv-settle-history-tag" title="Void the credit note to reverse this">
                           From credit note
                         </span>
                       ) : (

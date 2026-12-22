@@ -46,6 +46,11 @@ function isBalanceLocked(row) {
   return isBalanceSet(row) && Number(row?.initial_balance_1030_locked) === 1;
 }
 
+/** plantations.plantation_invoicing: 1 (default) = invoice the plantation, 0 = invoice each estate. */
+function isEstateInvoicing(row) {
+  return row?.plantation_invoicing != null && Number(row.plantation_invoicing) === 0;
+}
+
 function formatBalance(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
@@ -386,6 +391,36 @@ function CorporateCustomers() {
     }
   };
 
+  const toggleInvoicingMode = async (row) => {
+    const name = row.plantation || row.name || `#${row.id}`;
+    const toEstate = !isEstateInvoicing(row);
+    const ok = window.confirm(
+      toEstate
+        ? `Switch ${name} to ESTATE-based invoicing?\n\nEvery invoice and credit note will go to one estate, and the initial balance is entered per estate (click the plantation name).`
+        : `Switch ${name} back to PLANTATION invoicing?\n\nInvoices go to the plantation (multiple estates allowed) and the plantation initial balance is used. Estate balances are kept.`
+    );
+    if (!ok) return;
+    try {
+      const res = await updatePlantation({
+        id: row.id,
+        ratesAndAddressesOnly: true,
+        plantation_invoicing: toEstate ? 0 : 1,
+      }).unwrap();
+      if (res?.status === true) {
+        toast.success(toEstate ? `${name}: invoiced per estate` : `${name}: invoiced as plantation`);
+        refetch();
+      } else {
+        toast.error(res?.message || 'Could not change invoicing mode');
+      }
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not change invoicing mode');
+    }
+  };
+
+  const drawerPlantation = estatesDrawerRow
+    ? plantations.find((p) => Number(p.id) === Number(estatesDrawerRow.id)) || estatesDrawerRow
+    : null;
+
   const isRateFocus = Boolean(focusMeta?.rateKind);
   const isFieldFocus = Boolean(
     focusMeta?.addressFields || focusMeta?.scalarFields || focusMeta?.emailsEditor
@@ -443,6 +478,9 @@ function CorporateCustomers() {
                   <th>Spread units</th>
                   <th>Scout rate</th>
                   <th>Retention</th>
+                  <th title="Plantation invoicing: invoice the plantation, or each estate separately">
+                    Invoicing
+                  </th>
                   <th title={`Opening balance as of ${INITIAL_BALANCE_AS_OF}`}>Initial balance</th>
                   <th>Address</th>
                   <th>Bill-to</th>
@@ -452,7 +490,7 @@ function CorporateCustomers() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={14} className="cc-empty">
+                    <td colSpan={15} className="cc-empty">
                       No plantations found.
                     </td>
                   </tr>
@@ -512,15 +550,37 @@ function CorporateCustomers() {
                       </ClickableCell>
                       <ClickableCell
                         title={
-                          isBalanceLocked(row)
-                            ? 'Locked - view initial balance'
-                            : isBalanceSet(row)
-                              ? 'Editing enabled by ICT - update initial balance'
-                              : 'Set initial balance (one time)'
+                          isEstateInvoicing(row)
+                            ? 'Invoiced per estate - click to switch to plantation invoicing'
+                            : 'Invoiced as plantation - click to switch to estate-based invoicing'
                         }
-                        onOpen={() => openEdit(row, 'initial_balance')}
+                        onOpen={() => void toggleInvoicingMode(row)}
                       >
-                        {isBalanceSet(row) ? (
+                        <span
+                          className={`cc-invoicing-pill${
+                            isEstateInvoicing(row) ? ' cc-invoicing-pill--estate' : ''
+                          }`}
+                        >
+                          {isEstateInvoicing(row) ? 'Estate' : 'Plantation'}
+                        </span>
+                      </ClickableCell>
+                      <ClickableCell
+                        title={
+                          isEstateInvoicing(row)
+                            ? 'Invoiced per estate - open estates to set each initial balance'
+                            : isBalanceLocked(row)
+                              ? 'Locked - view initial balance'
+                              : isBalanceSet(row)
+                                ? 'Editing enabled by ICT - update initial balance'
+                                : 'Set initial balance (one time)'
+                        }
+                        onOpen={() =>
+                          isEstateInvoicing(row) ? setEstatesDrawerRow(row) : openEdit(row, 'initial_balance')
+                        }
+                      >
+                        {isEstateInvoicing(row) ? (
+                          <span className="cc-invoicing-per-estate">Per estate ›</span>
+                        ) : isBalanceSet(row) ? (
                           <>
                             {formatBalance(row.initial_balance_1030)}{' '}
                             <span aria-hidden>{isBalanceLocked(row) ? '🔒' : '✏️'}</span>
@@ -632,7 +692,7 @@ function CorporateCustomers() {
       ) : null}
 
       <PlantationEstatesDrawer
-        plantation={estatesDrawerRow}
+        plantation={drawerPlantation}
         open={Boolean(estatesDrawerRow)}
         onClose={() => setEstatesDrawerRow(null)}
       />

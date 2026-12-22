@@ -73,7 +73,7 @@ export default function PreInvoiceCreate({
     const load = async () => {
       setListLoading(true);
       try {
-        const result = await triggerPlantationsList(undefined, true);
+        const result = await triggerPlantationsList(undefined, false);
         setPlantations(extractListData(result?.data));
       } catch {
         setPlantations([]);
@@ -83,6 +83,12 @@ export default function PreInvoiceCreate({
     };
     load();
   }, [triggerPlantationsList]);
+
+  const selectedPlantationRow = plantations.find((p) => Number(p.id) === Number(selectedPlantation));
+  // Estate-based plantations (e.g. Agalawatta) are invoiced one estate at a time.
+  const estateMode =
+    selectedPlantationRow?.plantation_invoicing != null &&
+    Number(selectedPlantationRow.plantation_invoicing) === 0;
 
   useEffect(() => {
     if (!selectedPlantation) {
@@ -95,17 +101,21 @@ export default function PreInvoiceCreate({
         const result = await triggerEstatesList(selectedPlantation, true);
         const list = extractListData(result?.data);
         setEstates(list);
-        setSelectedEstates(list.map((e) => Number(e.id)));
+        setSelectedEstates(estateMode ? [] : list.map((e) => Number(e.id)));
       } catch {
         setEstates([]);
         setSelectedEstates([]);
       }
     };
     load();
-  }, [selectedPlantation, triggerEstatesList]);
+  }, [selectedPlantation, triggerEstatesList, estateMode]);
 
   const toggleEstate = (id) => {
     const num = Number(id);
+    if (estateMode) {
+      setSelectedEstates([num]);
+      return;
+    }
     setSelectedEstates((prev) =>
       prev.includes(num) ? prev.filter((x) => x !== num) : [...prev, num]
     );
@@ -239,10 +249,10 @@ export default function PreInvoiceCreate({
             <div>
               <h2 className="inv-section-title">Estates</h2>
               <p className="inv-section-sub" style={{ marginBottom: 0 }}>
-                Full plantation or a subset
+                {estateMode ? 'Invoiced per estate - pick one estate' : 'Full plantation or a subset'}
               </p>
             </div>
-            {estates.length > 0 ? (
+            {estates.length > 0 && !estateMode ? (
               <div className="inv-estate-actions">
                 <button type="button" className="inv-btn inv-btn--ghost" onClick={selectAllEstates}>
                   All
@@ -269,7 +279,8 @@ export default function PreInvoiceCreate({
                       className={`inv-estate-item${on ? ' inv-estate-item--on' : ''}`}
                     >
                       <input
-                        type="checkbox"
+                        type={estateMode ? 'radio' : 'checkbox'}
+                        name={estateMode ? 'pre-inv-estate' : undefined}
                         checked={on}
                         onChange={() => {
                           toggleEstate(e.id);
@@ -282,8 +293,11 @@ export default function PreInvoiceCreate({
                 })}
               </div>
               <p className="inv-estate-count">
-                {selectedEstates.length} of {estates.length} selected
-                {allSelected ? ' · full plantation' : ''}
+                {estateMode
+                  ? selectedEstates.length
+                    ? `Invoice to ${estates.find((e) => Number(e.id) === selectedEstates[0])?.estate || 'estate'}`
+                    : 'Select the estate to invoice'
+                  : `${selectedEstates.length} of ${estates.length} selected${allSelected ? ' · full plantation' : ''}`}
               </p>
             </>
           )}

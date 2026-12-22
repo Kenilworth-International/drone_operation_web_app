@@ -992,8 +992,21 @@ export default function CreatePlantationInvoiceModal({
           <div>
             <h3 style={{ margin: 0 }}>{title}</h3>
             <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
-              {plantationName} · {startDate} to {endDate}
+              {draft?.plantation?.bill_to_name
+                ? `${draft.plantation.bill_to_name} (${plantationName})`
+                : plantationName}{' '}
+              · {startDate} to {endDate}
             </p>
+            {draft?.plantation?.bill_to_name ? (
+              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#92400e', fontWeight: 600 }}>
+                Invoiced per estate · Bill To: {draft.plantation.bill_to_name}
+              </p>
+            ) : null}
+            {draft?.plantation?.estate_selection_error ? (
+              <p style={{ margin: '4px 0 0', fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                {draft.plantation.estate_selection_error}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"

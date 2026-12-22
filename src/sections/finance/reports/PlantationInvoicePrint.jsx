@@ -57,6 +57,9 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   const shipToLines = invoice.ship_to_lines?.length
     ? invoice.ship_to_lines
     : formatAddressLines(invoice.ship_to_address);
+  // Estate-based invoices are addressed to the estate, plantation shown underneath.
+  const partyName = invoice.bill_to_name || invoice.plantation_name || '';
+  const partySubLine = invoice.bill_to_name && invoice.plantation_name ? invoice.plantation_name : '';
   const orgLines = invoice.org_address_lines?.length
     ? invoice.org_address_lines
     : formatAddressLines(invoice.org_address);
@@ -140,9 +143,8 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
         <div className="plantation-invoice-doc-parties">
           <div>
             <h5>Bill To</h5>
-            {invoice.plantation_name ? (
-              <span className="plantation-invoice-party-name">{invoice.plantation_name}</span>
-            ) : null}
+            {partyName ? <span className="plantation-invoice-party-name">{partyName}</span> : null}
+            {partySubLine ? <span className="address-line plantation-invoice-party-sub">{partySubLine}</span> : null}
             {billToLines.map((line, idx) => (
               <span key={`bill-${idx}-${line}`} className="address-line">
                 {line}
@@ -151,9 +153,8 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
           </div>
           <div>
             <h5>Ship To</h5>
-            {invoice.plantation_name ? (
-              <span className="plantation-invoice-party-name">{invoice.plantation_name}</span>
-            ) : null}
+            {partyName ? <span className="plantation-invoice-party-name">{partyName}</span> : null}
+            {partySubLine ? <span className="address-line plantation-invoice-party-sub">{partySubLine}</span> : null}
             {shipToLines.map((line, idx) => (
               <span key={`ship-${idx}-${line}`} className="address-line">
                 {line}

@@ -76,8 +76,15 @@ export function buildLedgerRows(ledger) {
   return rows;
 }
 
+/** Estate-based ledgers are titled "ESTATE - PLANTATION". */
+function ledgerTitle(ledger) {
+  const plantation = String(ledger?.plantation?.name || '');
+  const estate = String(ledger?.estate?.name || '');
+  return (estate ? `${estate} - ${plantation}` : plantation).toUpperCase();
+}
+
 function fileBase(ledger) {
-  const name = String(ledger?.plantation?.name || 'Plantation').replace(/[^A-Za-z0-9]+/g, '_');
+  const name = String(ledgerTitle(ledger) || 'Plantation').replace(/[^A-Za-z0-9]+/g, '_');
   return `Ledger_${name}_${ledger?.end_date || ''}`;
 }
 
@@ -99,7 +106,7 @@ const XL_FILL = {
 
 export function downloadLedgerExcel(ledger) {
   const rows = buildLedgerRows(ledger);
-  const name = String(ledger?.plantation?.name || '').toUpperCase();
+  const name = ledgerTitle(ledger);
   const title = [
     [COMPANY.name || 'Kenilworth International'],
     [name],
@@ -201,7 +208,7 @@ export async function downloadLedgerPdf(ledger) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 12;
   const logo = await loadLogoDataUrl();
-  const plantationName = String(ledger?.plantation?.name || '').toUpperCase();
+  const plantationName = ledgerTitle(ledger);
 
   const drawHeader = () => {
     if (logo) {
