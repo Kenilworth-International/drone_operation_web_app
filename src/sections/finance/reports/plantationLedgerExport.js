@@ -25,7 +25,8 @@ export const financialYearLabel = (ymd) => {
 
 /**
  * Flatten the ledger into display rows. `kind` drives styling:
- * opening | month | sub | entry | empty | close | total
+ * opening | month | entry | empty | close | total
+ * (one row per document, like the finance Excel ledger - no plan/ha/rate sub rows)
  */
 export function buildLedgerRows(ledger) {
   if (!ledger) return [];
@@ -42,13 +43,6 @@ export function buildLedgerRows(ledger) {
       rows.push({ kind: 'empty', description: 'No transactions', balance: month.opening_balance });
     }
     for (const e of month.entries || []) {
-      for (const sub of e.sub_lines || []) {
-        rows.push({
-          kind: 'sub',
-          description: sub.label,
-          details: Number(sub.value).toLocaleString('en-US', { maximumFractionDigits: 2 }),
-        });
-      }
       rows.push({
         kind: 'entry',
         entryKind: e.kind,

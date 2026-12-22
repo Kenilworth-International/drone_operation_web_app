@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Bars } from 'react-loader-spinner';
-import { FiCalendar, FiCreditCard, FiDownload, FiEye, FiRefreshCw } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiCreditCard, FiDownload, FiEye, FiRefreshCw } from 'react-icons/fi';
 import {
   useListPlantationInvoicesQuery,
   useLazyGetPlantationInvoiceByIdQuery,
@@ -185,7 +185,18 @@ function DocRow({ inv, busy, onView, onPdf, onPay }) {
           >
             <FiCreditCard />
           </button>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            className="inv-btn inv-btn--ghost inv-btn--icon"
+            disabled={busy}
+            onClick={() => onPay(inv)}
+            title="View payment records"
+            aria-label="View payment records"
+          >
+            <FiClock />
+          </button>
+        )}
       </div>
     </div>
   );
