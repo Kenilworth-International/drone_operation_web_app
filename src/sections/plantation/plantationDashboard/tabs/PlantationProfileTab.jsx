@@ -15,6 +15,7 @@ import { useDeactivateAccountMutation } from '../../../../api/services NodeJs/ac
 import PlantationPageLayout from '../components/PlantationPageLayout';
 import { usePlantationSession } from '../../hooks/usePlantationSession';
 import { getUserData } from '../../../../utils/authUtils';
+import { useConfirmDialog } from '../../../../components/ConfirmDialog';
 import '../../../../styles/plantationDashboard.css';
 
 export default function PlantationProfileTab() {
@@ -23,6 +24,7 @@ export default function PlantationProfileTab() {
   const queryClient = useQueryClient();
   const userData = getUserData();
   const { session } = usePlantationSession();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deactivate, { isLoading: deactivating }] = useDeactivateAccountMutation();
 
@@ -81,7 +83,12 @@ export default function PlantationProfileTab() {
       await deactivate().unwrap();
       handleLogout();
     } catch (err) {
-      window.alert(err?.data?.message || 'Could not deactivate account.');
+      await askConfirm({
+        title: 'Could not deactivate account',
+        message: err?.data?.message || 'Could not deactivate account.',
+        tone: 'danger',
+        alertOnly: true,
+      });
     }
   };
 
@@ -141,6 +148,7 @@ export default function PlantationProfileTab() {
           </div>
         )}
       </div>
+      {confirmDialog}
     </PlantationPageLayout>
   );
 }

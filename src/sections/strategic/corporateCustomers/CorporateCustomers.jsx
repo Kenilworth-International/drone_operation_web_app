@@ -20,6 +20,7 @@ import {
   PlantationBillContactsEditor,
   PlantationEstatesDrawer,
 } from './BillContactsEditor';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const EMPTY_FORM = {
   plantation_code: '',
@@ -253,6 +254,7 @@ function CorporateCustomers() {
   const [updatePlantation, { isLoading: savingPlantation }] = useUpdateMappingPlantationMutation();
   const [setInitialBalance, { isLoading: savingBalance }] = useSetPlantationInitialBalanceMutation();
   const saving = savingPlantation || savingBalance;
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const [search, setSearch] = useState('');
   const [editRow, setEditRow] = useState(null);
@@ -318,11 +320,14 @@ function CorporateCustomers() {
         toast.error('Enter the initial balance amount');
         return;
       }
-      const ok = window.confirm(
-        `Save initial balance LKR ${formatBalance(n)} for ${
+      const ok = await askConfirm({
+        title: 'Save & lock initial balance',
+        message: `Save initial balance LKR ${formatBalance(n)} for ${
           editRow.plantation || editRow.name
-        }?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`
-      );
+        }?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`,
+        confirmLabel: 'Save & lock',
+        tone: 'warning',
+      });
       if (!ok) return;
       try {
         const res = await setInitialBalance({ id: editRow.id, initial_balance_1030: n }).unwrap();
@@ -394,11 +399,14 @@ function CorporateCustomers() {
   const toggleInvoicingMode = async (row) => {
     const name = row.plantation || row.name || `#${row.id}`;
     const toEstate = !isEstateInvoicing(row);
-    const ok = window.confirm(
-      toEstate
+    const ok = await askConfirm({
+      title: toEstate ? 'Switch to estate-based invoicing' : 'Switch to plantation invoicing',
+      message: toEstate
         ? `Switch ${name} to ESTATE-based invoicing?\n\nEvery invoice and credit note will go to one estate, and the initial balance is entered per estate (click the plantation name).`
-        : `Switch ${name} back to PLANTATION invoicing?\n\nInvoices go to the plantation (multiple estates allowed) and the plantation initial balance is used. Estate balances are kept.`
-    );
+        : `Switch ${name} back to PLANTATION invoicing?\n\nInvoices go to the plantation (multiple estates allowed) and the plantation initial balance is used. Estate balances are kept.`,
+      confirmLabel: toEstate ? 'Switch to estate' : 'Switch to plantation',
+      tone: 'warning',
+    });
     if (!ok) return;
     try {
       const res = await updatePlantation({
@@ -696,6 +704,7 @@ function CorporateCustomers() {
         open={Boolean(estatesDrawerRow)}
         onClose={() => setEstatesDrawerRow(null)}
       />
+      {confirmDialog}
     </div>
   );
 }

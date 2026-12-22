@@ -5,6 +5,7 @@ import {
   FaDrawPolygon, FaTrash, FaSpinner,
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 import { downloadMappingFieldsExcel } from './mappingFieldsExcelExport';
 import {
   normalizeFieldBoundaryInput,
@@ -510,7 +511,7 @@ const HIERARCHY_LEVEL_LABELS = {
 };
 
 const MappingUpdatePage = () => {
-
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
   const userId = userData?.id || null;
   const isDeveloper = isInternalDeveloper(userData);
@@ -1284,7 +1285,13 @@ const MappingUpdatePage = () => {
 
   const handleFieldBoundaryClear = async () => {
     if (!fieldBoundaryModal?.fieldId) return;
-    if (!window.confirm('Clear the saved boundary for this field?')) return;
+    const ok = await askConfirm({
+      title: 'Clear field boundary',
+      message: 'Clear the saved boundary for this field?',
+      confirmLabel: 'Clear boundary',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setFieldBoundarySaving(true);
     try {
       const result = await clearFieldBoundary(fieldBoundaryModal.fieldId).unwrap();
@@ -2405,6 +2412,7 @@ const MappingUpdatePage = () => {
           </div>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 };

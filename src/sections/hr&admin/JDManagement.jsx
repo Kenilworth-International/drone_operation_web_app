@@ -16,6 +16,7 @@ import {
   useGetEmpDepartmentsQuery,
   useGetEmpDesignationsQuery,
 } from '../../api/services NodeJs/empOrgStructureApi';
+import { useConfirmDialog } from '../../components/ConfirmDialog';
 import '../../styles/jdManagement.css';
 
 const CHIEF_JR_CODES = new Set(['ceo', 'coo', 'cfo', 'chro']);
@@ -87,6 +88,7 @@ const JDManagement = () => {
   const [deleteCategory] = useDeleteResponsibilityCategoryMutation();
   const [updateCategoryOrders] = useUpdateCategoryOrdersMutation();
   const [reordering, setReordering] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const getCurrentUserId = () => {
     try {
@@ -293,7 +295,13 @@ const JDManagement = () => {
   };
 
   const handleDeactivateCategory = async (cat) => {
-    if (!window.confirm(`Deactivate category "${cat.categoryName}"? It can be activated again later.`)) return;
+    const ok = await askConfirm({
+      title: 'Deactivate category',
+      message: `Deactivate category "${cat.categoryName}"? It can be activated again later.`,
+      confirmLabel: 'Deactivate',
+      tone: 'warning',
+    });
+    if (!ok) return;
     setFormError('');
     try {
       await deleteCategory({ id: cat.id }).unwrap();
@@ -972,6 +980,7 @@ const JDManagement = () => {
           </div>
         </div>
       ) : null}
+      {confirmDialog}
     </div>
   );
 };

@@ -22,6 +22,7 @@ import {
 } from '../../../utils/hrStatusLabels';
 import HrmDashboardBreakdownModal from '../dashboard/HrmDashboardBreakdownModal';
 import { getEmployeeDisplayName } from '../employeeProfile/employeeProfileUtils';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const ATT_DAY_KPI_COLUMNS = [
   { key: 'empNo', label: 'Emp No' },
@@ -601,6 +602,7 @@ export default function AttendanceDayView() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [breakdownData, setBreakdownData] = useState(null);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const { data: departmentsData } = useGetEmpDepartmentsQuery();
   const { data: workLocationsData } = useGetWorkLocationsQuery();
@@ -689,7 +691,12 @@ export default function AttendanceDayView() {
       }).unwrap();
       await refetch();
     } catch (error) {
-      window.alert(error?.data?.message || error?.message || 'Could not accept lieu leave');
+      await askConfirm({
+        title: 'Could not accept lieu leave',
+        message: error?.data?.message || error?.message || 'Could not accept lieu leave',
+        tone: 'danger',
+        alertOnly: true,
+      });
     } finally {
       setAcceptingKey('');
     }
@@ -886,6 +893,7 @@ export default function AttendanceDayView() {
         data={breakdownData}
         onClose={closeKpiBreakdown}
       />
+      {confirmDialog}
     </div>
   );
 }

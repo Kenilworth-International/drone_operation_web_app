@@ -4,12 +4,14 @@ import {
   useGetFieldUnblockCategoriesQuery,
   useSubmitFieldUnblockRequestMutation,
 } from '../../../../api/services NodeJs/fieldUnblockRequestsApi';
+import { useConfirmDialog } from '../../../../components/ConfirmDialog';
 
 export default function FieldUnblockRequestModal({ field, onClose, onSuccess }) {
   const [category, setCategory] = useState('problem_solved');
   const [message, setMessage] = useState('');
   const { data: categories = [] } = useGetFieldUnblockCategoriesQuery();
   const [submit, { isLoading }] = useSubmitFieldUnblockRequestMutation();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,7 +24,12 @@ export default function FieldUnblockRequestModal({ field, onClose, onSuccess }) 
       }).unwrap();
       onSuccess?.();
     } catch (err) {
-      window.alert(err?.data?.message || err?.message || 'Failed to submit request.');
+      await askConfirm({
+        title: 'Could not submit request',
+        message: err?.data?.message || err?.message || 'Failed to submit request.',
+        tone: 'danger',
+        alertOnly: true,
+      });
     }
   };
 
@@ -78,6 +85,7 @@ export default function FieldUnblockRequestModal({ field, onClose, onSuccess }) 
           </div>
         </form>
       </div>
+      {confirmDialog}
     </div>
   );
 }

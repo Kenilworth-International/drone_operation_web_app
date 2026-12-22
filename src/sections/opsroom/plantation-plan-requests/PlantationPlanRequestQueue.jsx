@@ -20,6 +20,7 @@ import {
   approvePlantationPlanRequest,
   declinePlantationPlanRequest,
 } from './plantationPlanRequestApproval';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 import './plantationPlanRequestQueue.css';
 
 function normalizeDropdownList(raw) {
@@ -57,6 +58,7 @@ const PlantationPlanRequestQueue = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const go = (path) => navigate({ pathname: path, search: routerLocation.search });
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const {
     data: listPayload,
@@ -228,9 +230,15 @@ const PlantationPlanRequestQueue = () => {
     refetchHistory();
   };
 
-  /** Decline uses confirm() only — no `declineId` / reason modal state. */
+  /** Decline uses a simple confirmation modal — no `declineId` / reason modal state. */
   const handleDecline = async (requestId) => {
-    if (!window.confirm('Decline this request? No plans will be created.')) return;
+    const ok = await askConfirm({
+      title: 'Decline plan request',
+      message: 'Decline this request? No plans will be created.',
+      confirmLabel: 'Decline',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setBusyId(requestId);
     try {
       await declinePlantationPlanRequest({ id: requestId, declineMutation });
@@ -638,6 +646,7 @@ const PlantationPlanRequestQueue = () => {
       )}
 
       <ToastContainer position="top-center" newestOnTop />
+      {confirmDialog}
     </div>
   );
 };

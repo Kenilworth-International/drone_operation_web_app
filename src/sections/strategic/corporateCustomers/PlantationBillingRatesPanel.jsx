@@ -7,6 +7,7 @@ import {
 } from '../../../api/services NodeJs/mappingHierarchyApi';
 import { formatRate } from './corporateCustomerModal';
 import { formatFriendlyNotes } from './friendlyNotes';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const RATE_KINDS = [
   {
@@ -67,6 +68,7 @@ export default function PlantationBillingRatesPanel() {
   const [saveRate, { isLoading: saving }] = useSavePlantationBillingRateCatalogMutation();
   const [deactivateRate, { isLoading: deactivating }] =
     useDeactivatePlantationBillingRateCatalogMutation();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const [form, setForm] = useState(null);
 
@@ -132,7 +134,13 @@ export default function PlantationBillingRatesPanel() {
 
   const handleDeactivate = async (row) => {
     if (!row?.id) return;
-    if (!window.confirm(`Deactivate ${row.name || row.rate_kind} rate ${formatRate(row.rate)}?`)) {
+    const ok = await askConfirm({
+      title: 'Deactivate rate',
+      message: `Deactivate ${row.name || row.rate_kind} rate ${formatRate(row.rate)}?`,
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -330,6 +338,7 @@ export default function PlantationBillingRatesPanel() {
           </div>
         </form>
       ) : null}
+      {confirmDialog}
     </section>
   );
 }

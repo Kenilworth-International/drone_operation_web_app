@@ -6,6 +6,7 @@ import {
 } from '../../../api/services NodeJs/empOrgStructureApi';
 import { useGetAllEmployeeRegistrationsQuery } from '../../../api/services NodeJs/jdManagementApi';
 import { getEmployeeDisplayName } from '../employeeProfile/employeeProfileUtils';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 function HodModal({ title, onClose, onSubmit, submitLabel, children, submitting, onClear, clearLabel }) {
   return (
@@ -47,6 +48,7 @@ export default function HodAssignmentTab({ notify, refreshToken = 0 }) {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({ employee_id: '', dept_ids: [] });
   const [saving, setSaving] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const { data: assignments = [], refetch } = useGetEmpHodAssignmentsQuery();
   const { data: departments = [], refetch: refetchDepartments } = useGetEmpDepartmentsQuery();
@@ -151,7 +153,13 @@ export default function HodAssignmentTab({ notify, refreshToken = 0 }) {
 
   const handleClear = async () => {
     if (!form.employee_id) return;
-    if (!window.confirm('Clear this HOD from all departments?')) return;
+    const ok = await askConfirm({
+      title: 'Clear HOD assignment',
+      message: 'Clear this HOD from all departments?',
+      confirmLabel: 'Clear assignment',
+      tone: 'danger',
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       await saveAssignment({
@@ -277,6 +285,7 @@ export default function HodAssignmentTab({ notify, refreshToken = 0 }) {
           </label>
         </HodModal>
       )}
+      {confirmDialog}
     </div>
   );
 }

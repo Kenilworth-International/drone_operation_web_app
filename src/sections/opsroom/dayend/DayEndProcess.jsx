@@ -33,6 +33,7 @@ import { getResourceUrl } from '../../../utils/resourceUrls';
 import { useGetMyPermissionsQuery } from '../../../api/services NodeJs/featurePermissionsApi';
 import { FEATURE_CODES } from '../../../utils/featurePermissions';
 import { isInternalDeveloper } from '../../../utils/authUtils';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const CustomDateInput = React.forwardRef(({ value, onClick, onClear, placeholder, prefix }, ref) => (
   <button
@@ -108,6 +109,7 @@ const DayEndProcess = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const dispatch = useAppDispatch();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const [missions, setMissions] = useState([]);
   const [selectedMission, setSelectedMission] = useState(null);
   const [expandedDivisions, setExpandedDivisions] = useState([]);
@@ -527,11 +529,14 @@ const DayEndProcess = () => {
 
   // Clear pilot cancel / wrong submission and return task to pilot pending
   const handleResetPilotCancel = async (fieldId, task) => {
-    if (
-      !window.confirm(
-        'Reset this task to pilot pending? Pilot cancel, partial reason, spray submission, and waypoint data will be cleared so the pilot can enter again.'
-      )
-    ) {
+    const ok = await askConfirm({
+      title: 'Reset task to pilot pending',
+      message:
+        'Reset this task to pilot pending? Pilot cancel, partial reason, spray submission, and waypoint data will be cleared so the pilot can enter again.',
+      confirmLabel: 'Reset task',
+      tone: 'warning',
+    });
+    if (!ok) {
       return;
     }
     setCancelSubmitting(true);
@@ -2693,6 +2698,7 @@ const DayEndProcess = () => {
         </div>,
         document.body
       )}
+      {confirmDialog}
     </div>
   );
 };

@@ -16,6 +16,7 @@ import {
   useUpdateEstateBillProfileMutation,
 } from '../../../api/services NodeJs/billContactsApi';
 import { useSetEstateInitialBalanceMutation } from '../../../api/services NodeJs/mappingHierarchyApi';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
@@ -770,6 +771,7 @@ function formatBalanceAmount(v) {
 /** Estate-based invoicing: opening balance (A/C 1030) per estate, set once then locked. */
 function EstateInitialBalanceCard({ estate, plantationId }) {
   const [setEstateBalance, { isLoading: saving }] = useSetEstateInitialBalanceMutation();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const isSet = estate?.initial_balance_1030 != null;
   const locked = isSet && Number(estate.initial_balance_1030_locked) === 1;
   const [value, setValue] = useState(isSet ? String(estate.initial_balance_1030) : '');
@@ -785,9 +787,12 @@ function EstateInitialBalanceCard({ estate, plantationId }) {
       toast.error('Enter the initial balance amount');
       return;
     }
-    const ok = window.confirm(
-      `Save initial balance LKR ${formatBalanceAmount(n)} for ${estate.estate}?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`
-    );
+    const ok = await askConfirm({
+      title: 'Save & lock estate balance',
+      message: `Save initial balance LKR ${formatBalanceAmount(n)} for ${estate.estate}?\n\nOnce saved it is locked and cannot be changed (only ICT can re-enable editing).`,
+      confirmLabel: 'Save & lock',
+      tone: 'warning',
+    });
     if (!ok) return;
     try {
       await setEstateBalance({ id: estate.id, plantation_id: plantationId, initial_balance_1030: n }).unwrap();
@@ -830,6 +835,7 @@ function EstateInitialBalanceCard({ estate, plantationId }) {
           </button>
         </div>
       )}
+      {confirmDialog}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import {
   useListEstateInitialBalancesQuery,
   useSetEstateInitialBalanceEditableMutation,
 } from '../../../api/services NodeJs/mappingHierarchyApi';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 
 const formatAmount = (v) =>
   Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -34,20 +35,21 @@ function setByLabel(row) {
 }
 
 /** Estate-based plantation: one balance row per estate. */
-function EstateBalanceRows({ plantation, asOf, onMessage }) {
+function EstateBalanceRows({ plantation, asOf, onMessage, askConfirm }) {
   const { data: payload, isLoading, refetch } = useListEstateInitialBalancesQuery(plantation.id);
   const [setEditable] = useSetEstateInitialBalanceEditableMutation();
   const [busyId, setBusyId] = useState(null);
   const estates = Array.isArray(payload?.data) ? payload.data : [];
 
   const toggle = async (estate, enable) => {
-    if (
-      enable &&
-      !window.confirm(
-        `Enable editing of the initial balance for ${estate.estate} (${plantation.plantation})?\n\nIt stays editable until the next save, which locks it again.`
-      )
-    ) {
-      return;
+    if (enable) {
+      const ok = await askConfirm({
+        title: 'Enable initial balance editing',
+        message: `Enable editing of the initial balance for ${estate.estate} (${plantation.plantation})?\n\nIt stays editable until the next save, which locks it again.`,
+        confirmLabel: 'Enable editing',
+        tone: 'warning',
+      });
+      if (!ok) return;
     }
     setBusyId(estate.id);
     try {
@@ -126,6 +128,7 @@ export default function InitialBalanceMasterPanel({ onMessage }) {
   const [busyId, setBusyId] = useState(null);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState(() => new Set());
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   const rows = useMemo(() => {
     const list = Array.isArray(payload?.data) ? payload.data : [];
@@ -145,13 +148,14 @@ export default function InitialBalanceMasterPanel({ onMessage }) {
 
   const toggle = async (row, enable) => {
     const name = row.plantation;
-    if (
-      enable &&
-      !window.confirm(
-        `Enable editing of the initial balance for ${name}?\n\nIt stays editable until the next save, which locks it again.`
-      )
-    ) {
-      return;
+    if (enable) {
+      const ok = await askConfirm({
+        title: 'Enable initial balance editing',
+        message: `Enable editing of the initial balance for ${name}?\n\nIt stays editable until the next save, which locks it again.`,
+        confirmLabel: 'Enable editing',
+        tone: 'warning',
+      });
+      if (!ok) return;
     }
     setBusyId(row.id);
     try {
@@ -232,7 +236,12 @@ export default function InitialBalanceMasterPanel({ onMessage }) {
                           </td>
                         </tr>
                         {open ? (
-                          <EstateBalanceRows plantation={row} asOf={asOf} onMessage={onMessage} />
+                          <EstateBalanceRows
+                            plantation={row}
+                            asOf={asOf}
+                            onMessage={onMessage}
+                            askConfirm={askConfirm}
+                          />
                         ) : null}
                       </React.Fragment>
                     );
@@ -268,6 +277,7 @@ export default function InitialBalanceMasterPanel({ onMessage }) {
           </table>
         )}
       </div>
+      {confirmDialog}
     </div>
   );
 }

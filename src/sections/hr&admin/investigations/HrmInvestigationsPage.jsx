@@ -13,6 +13,7 @@ import { withCurrentWingSearch } from '../../../config/wingRouteGuard';
 import { getResourceUrl } from '../../administration/accident-reports/utils/media';
 import HrInvestigationReportPrint from './print/HrInvestigationReportPrint';
 import WorkshopAccidentReportPrint from './print/WorkshopAccidentReportPrint';
+import { useConfirmDialog } from '../../../components/ConfirmDialog';
 import './hrmInvestigations.css';
 
 function getUserId() {
@@ -133,6 +134,7 @@ function CasesTab() {
   const { data, isLoading, refetch } = useGetHrInvestigationsQuery({});
   const [rejectRec] = useRejectInvestigationRecommendationMutation();
   const [message, setMessage] = useState('');
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const rows = Array.isArray(data) ? data : [];
 
   const summary = useMemo(() => {
@@ -160,7 +162,13 @@ function CasesTab() {
 
   const handleClose = async (row) => {
     if (!row.recommendation_id) return;
-    if (!window.confirm('Close this investigation case?')) return;
+    const ok = await askConfirm({
+      title: 'Close investigation case',
+      message: 'Close this investigation case?',
+      confirmLabel: 'Close case',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await rejectRec({
         id: row.recommendation_id,
@@ -280,6 +288,7 @@ function CasesTab() {
           </table>
         </div>
       </div>
+      {confirmDialog}
     </div>
   );
 }
