@@ -2635,6 +2635,30 @@
   font-weight: 700;
 }
 
+.inv-prev-cn-tag {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.inv-prev-cn-row select.is-invalid {
+  border-color: #f87171;
+  background: #fef2f2;
+}
+
+.inv-prev-cn-warn {
+  margin: -2px 0 2px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .inv-prev-cn-table {
   width: 100%;
   border-collapse: collapse;

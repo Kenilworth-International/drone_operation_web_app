@@ -85,6 +85,24 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
   const removeRow = (key) => setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
 
+  // One credit note per account per month: months that already have one cannot be added again.
+  const existingByMonth = useMemo(() => {
+    const map = new Map();
+    existing.forEach((cn) => {
+      const key = String(cn.period_start || '').slice(0, 7);
+      if (key && !map.has(key)) map.set(key, cn);
+    });
+    return map;
+  }, [existing]);
+  const conflictOf = (row) => {
+    if (!row.month) return null;
+    const found = existingByMonth.get(row.month);
+    if (found) return `${found.invoice_no} already exists for this month`;
+    if (rows.some((o) => o.key !== row.key && o.month === row.month)) return 'Month used in another row';
+    return null;
+  };
+  const hasConflict = rows.some((r) => conflictOf(r));
+
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
   const scopeName = estateMode
     ? `${estates.find((e) => String(e.id) === String(estateId))?.estate || 'estate'} (${plantation?.plantation || ''})`
@@ -105,6 +123,10 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
     const bad = entries.findIndex((e) => !/^CN\d+$/.test(e.cn_no) || !e.month || !(e.amount > 0));
     if (bad >= 0) {
       toast.error(`Row ${bad + 1}: fill CN number, month and balance`);
+      return;
+    }
+    if (hasConflict) {
+      toast.error('Remove the months that already have a credit note');
       return;
     }
     try {
@@ -186,7 +208,7 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
             <>
               <section className="inv-prev-cn-card">
                 <div className="inv-prev-cn-card-head">
-                  <h4>Already added</h4>
+                  <h4>Credit notes already recorded</h4>
                   <span>{scopeName}</span>
                 </div>
                 {existingLoading ? (
@@ -194,7 +216,7 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
                     <Bars height={22} width={22} color="#1d4ed8" ariaLabel="loading" />
                   </div>
                 ) : existing.length === 0 ? (
-                  <p className="inv-prev-cn-none">No previous credit notes recorded yet for this account.</p>
+                  <p className="inv-prev-cn-none">No credit notes recorded yet for this account.</p>
                 ) : (
                   <table className="inv-prev-cn-table">
                     <thead>
@@ -211,6 +233,7 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
                         <tr key={cn.id}>
                           <td>
                             <span className="inv-prev-cn-pill">{cn.invoice_no}</span>
+                            {cn.previous ? <em className="inv-prev-cn-tag">manual</em> : null}
                           </td>
                           <td>{monthLabel(cn.period_start)}</td>
                           <td>{formatMoney(cn.credit_amount)}</td>
@@ -236,7 +259,8 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
                     <span />
                   </div>
                   {rows.map((r) => (
-                    <div key={r.key} className="inv-prev-cn-row">
+                    <React.Fragment key={r.key}>
+                    <div className="inv-prev-cn-row">
                       <div className="inv-prev-cn-no">
                         <span>CN</span>
                         <input
@@ -254,13 +278,19 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
                         value={r.month}
                         onChange={(e) => updateRow(r.key, 'month', e.target.value)}
                         aria-label="Credit note month"
+                        className={conflictOf(r) ? 'is-invalid' : ''}
                       >
                         <option value="">Select month…</option>
-                        {monthOptions.map((m) => (
-                          <option key={m.value} value={m.value}>
-                            {m.label}
-                          </option>
-                        ))}
+                        {monthOptions.map((m) => {
+                          const taken = existingByMonth.get(m.value);
+                          const usedElsewhere = rows.some((o) => o.key !== r.key && o.month === m.value);
+                          return (
+                            <option key={m.value} value={m.value} disabled={Boolean(taken) || usedElsewhere}>
+                              {m.label}
+                              {taken ? ` — ${taken.invoice_no} already added` : usedElsewhere ? ' — in another row' : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                       <div className="inv-prev-cn-amt">
                         <span>LKR</span>
@@ -285,6 +315,8 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
                         <FiTrash2 />
                       </button>
                     </div>
+                    {conflictOf(r) ? <div className="inv-prev-cn-warn">{conflictOf(r)}. Pick another month.</div> : null}
+                    </React.Fragment>
                   ))}
                 </div>
                 <button
@@ -316,7 +348,7 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
               type="button"
               className="plantation-invoice-btn plantation-invoice-btn-primary"
               onClick={() => void save()}
-              disabled={!ready || saving}
+              disabled={!ready || saving || hasConflict}
             >
               {saving ? 'Saving…' : 'Save credit notes'}
             </button>
