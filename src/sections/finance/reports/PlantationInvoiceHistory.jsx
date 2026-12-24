@@ -18,7 +18,8 @@ import {
   useListPlantationInvoicePaymentsQuery,
   useAddPlantationInvoicePaymentMutation,
   useVoidPlantationInvoicePaymentMutation,
-  useApplyPlantationCreditNoteMutation,
+  useGetPlantationInvoiceAvailableCreditsQuery,
+  usePayPlantationInvoiceWithCreditsMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
 import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
 import { useGetPaymentMethodsQuery } from '../../../api/services NodeJs/paymentMethodsApi';
@@ -135,6 +136,173 @@ export function ConfirmDialog({
   );
 }
 
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Nov 2026" for a YYYY-MM-DD, optionally shifted by whole months. */
+const monthLabelOf = (ymd, shift = 0) => {
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})/);
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1 + shift, 1);
+  return `${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+/** Pay an invoice with credit notes from month M-2 or earlier; amounts are chosen per credit note. */
+function CreditNotePayPanel({ invoice, balanceDue, onPaid }) {
+  const { data, isLoading, isFetching } = useGetPlantationInvoiceAvailableCreditsQuery(invoice.id, {
+    skip: !invoice?.id,
+    refetchOnMountOrArgChange: true,
+  });
+  const [payWithCredits, { isLoading: paying }] = usePayPlantationInvoiceWithCreditsMutation();
+  const credits = useMemo(() => data?.credits || [], [data]);
+  const [picked, setPicked] = useState({});
+  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    setPicked({});
+  }, [invoice?.id, credits]);
+
+  const selectedTotal = Object.values(picked).reduce((s, v) => s + (Number(v) || 0), 0);
+  const leftToPay = Math.max(0, balanceDue - selectedTotal);
+
+  const toggle = (cn) => {
+    setPicked((prev) => {
+      const next = { ...prev };
+      if (next[cn.id] != null) {
+        delete next[cn.id];
+      } else {
+        const used = Object.values(prev).reduce((s, v) => s + (Number(v) || 0), 0);
+        const fill = Math.max(0, Math.min(Number(cn.credit_remaining) || 0, balanceDue - used));
+        next[cn.id] = fill > 0 ? String(Math.round(fill * 100) / 100) : '';
+      }
+      return next;
+    });
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const allocations = Object.entries(picked)
+      .map(([id, amount]) => ({ credit_note_id: Number(id), amount: Number(amount) }))
+      .filter((a) => a.amount > 0);
+    if (!allocations.length) {
+      toast.error('Select a credit note and enter an amount');
+      return;
+    }
+    for (const a of allocations) {
+      const cn = credits.find((c) => Number(c.id) === a.credit_note_id);
+      if (cn && a.amount > Number(cn.credit_remaining) + 0.009) {
+        toast.error(`${cn.invoice_no} has only LKR ${formatMoney(cn.credit_remaining)} left`);
+        return;
+      }
+    }
+    if (selectedTotal > balanceDue + 0.009) {
+      toast.error(`Total cannot exceed balance due (LKR ${formatMoney(balanceDue)})`);
+      return;
+    }
+    try {
+      const res = await payWithCredits({
+        invoiceId: invoice.id,
+        allocations,
+        payment_date: paymentDate,
+        payment_note: note || undefined,
+      }).unwrap();
+      toast.success(
+        `Paid with ${(res?.applied || []).map((a) => `${a.credit_note_no} LKR ${formatMoney(a.amount)}`).join(', ')}`
+      );
+      setPicked({});
+      setNote('');
+      onPaid?.(res?.invoice);
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not pay with credit notes');
+    }
+  };
+
+  if (isLoading || isFetching) {
+    return (
+      <div className="inv-loading" style={{ padding: '24px 0' }}>
+        <Bars height={32} width={32} color="#1d4ed8" ariaLabel="loading" />
+      </div>
+    );
+  }
+
+  if (!credits.length) {
+    return (
+      <div className="inv-settle-history-empty">
+        No credit notes available. Credit notes for {monthLabelOf(invoice.period_start, -2) || 'M-2'} or earlier
+        with credit left can pay this invoice.
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="inv-settle-form">
+      <ul className="inv-cn-pick">
+        {credits.map((cn) => {
+          const on = picked[cn.id] != null;
+          return (
+            <li key={cn.id} className={`inv-cn-pick-item ${on ? 'is-on' : ''}`}>
+              <label className="inv-cn-pick-check">
+                <input type="checkbox" checked={on} onChange={() => toggle(cn)} />
+                <span>
+                  <strong>{cn.invoice_no}</strong>
+                  <small>
+                    {monthLabelOf(cn.period_start)} · credit {formatMoney(cn.credit_amount)}
+                    {Number(cn.credit_used) > 0.009 ? ` · used ${formatMoney(cn.credit_used)}` : ''}
+                  </small>
+                </span>
+              </label>
+              <div className="inv-cn-pick-left">
+                <span>Left</span>
+                <strong>{formatMoney(cn.credit_remaining)}</strong>
+              </div>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                max={cn.credit_remaining}
+                className="inv-cn-pick-amount"
+                disabled={!on}
+                value={on ? picked[cn.id] : ''}
+                placeholder="Amount"
+                aria-label={`Amount from ${cn.invoice_no}`}
+                onChange={(e) => setPicked((prev) => ({ ...prev, [cn.id]: e.target.value }))}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <div className="inv-cn-pick-total">
+        <span>
+          Selected <strong>LKR {formatMoney(selectedTotal)}</strong>
+        </span>
+        <span>
+          Balance after <strong>LKR {formatMoney(leftToPay)}</strong>
+        </span>
+      </div>
+      <div className="inv-settle-form-row">
+        <div className="inv-field">
+          <label htmlFor="cn-pay-date">Date</label>
+          <input
+            id="cn-pay-date"
+            type="date"
+            value={paymentDate}
+            onChange={(e) => setPaymentDate(e.target.value)}
+            required
+          />
+        </div>
+        <div className="inv-field">
+          <label htmlFor="cn-pay-note">Note</label>
+          <input id="cn-pay-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+        </div>
+      </div>
+      <button type="submit" className="inv-btn inv-settle-submit" disabled={paying || selectedTotal <= 0}>
+        <FiPlus />
+        {paying ? 'Saving…' : 'Pay with credit notes'}
+      </button>
+    </form>
+  );
+}
+
 export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
   const isCreditNote = String(invoice?.invoice_type) === 'credit_note';
   const creditAmount = Number(invoice?.credit_amount) || 0;
@@ -150,26 +318,7 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
   });
   const [addPayment, { isLoading: saving }] = useAddPlantationInvoicePaymentMutation();
   const [voidPayment, { isLoading: voiding }] = useVoidPlantationInvoicePaymentMutation();
-  const [applyCredit, { isLoading: applying }] = useApplyPlantationCreditNoteMutation();
-
-  const handleApplyCredit = async () => {
-    try {
-      const res = await applyCredit(invoice.id).unwrap();
-      const applied = res?.applied || [];
-      if (applied.length) {
-        toast.success(
-          `Applied as payment: ${applied
-            .map((a) => `#${a.target_invoice_no} LKR ${formatMoney(a.amount)}`)
-            .join(', ')}`
-        );
-      } else {
-        toast.info('No open invoice to apply this credit to yet.');
-      }
-      if (res?.invoice) onInvoiceUpdated?.(res.invoice);
-    } catch (err) {
-      toast.error(err?.data?.message || err?.message || 'Could not apply credit');
-    }
-  };
+  const [payMode, setPayMode] = useState('receipt'); // receipt | credit
 
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -278,8 +427,8 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                 <strong>{isCreditNote ? 'Credit counts as plantation payment' : 'Plantation pays us'}</strong>
                 <span>
                   {isCreditNote
-                    ? "Applied to that month's pre-invoice first, then to later invoices - no refunds"
-                    : 'Record receipts until the balance is cleared'}
+                    ? `Use it from an invoice's payment screen, ${monthLabelOf(invoice.period_start, 2) || 'M+2'} invoices onwards - no refunds`
+                    : 'Record receipts or pay with credit notes until the balance is cleared'}
                 </span>
               </div>
             </div>
@@ -363,31 +512,20 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                   <div className="inv-settle-done">
                     <FiCheckCircle aria-hidden />
                     <div>
-                      <strong>Credit fully applied</strong>
+                      <strong>Credit fully used</strong>
                       <p>The whole credit is recorded as plantation payments on the invoices listed.</p>
                     </div>
                   </div>
                 ) : (
-                  <>
-                    <div className="inv-settle-panel-head">
-                      <h4>Apply credit as payment</h4>
-                      <p>
-                        LKR {formatMoney(creditRemaining)} goes to the pre-invoice this credit note settles
-                        {invoice.linked_pre_invoice?.invoice_no ? ` (#${invoice.linked_pre_invoice.invoice_no})` : ''}
-                        , then to the plantation&apos;s next open invoices. Credit with no open invoice stays here and
-                        is applied automatically when the next invoice is created.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="inv-btn inv-settle-submit"
-                      disabled={applying}
-                      onClick={() => void handleApplyCredit()}
-                    >
-                      <FiPlus />
-                      {applying ? 'Applying…' : 'Apply credit'}
-                    </button>
-                  </>
+                  <div className="inv-settle-panel-head">
+                    <h4>LKR {formatMoney(creditRemaining)} credit available</h4>
+                    <p>
+                      Nothing is applied automatically. Open a {monthLabelOf(invoice.period_start, 2) || 'M+2'} (or
+                      later) invoice of this {invoice.bill_to_name ? 'estate' : 'plantation'}, choose{' '}
+                      <strong>Pay with credit note</strong>, select this credit note and enter the amount. Any part
+                      not used stays here for the next invoices.
+                    </p>
+                  </div>
                 )
               ) : settled ? (
                 <div className="inv-settle-done">
@@ -404,9 +542,39 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
               ) : (
                 <>
                   <div className="inv-settle-panel-head">
-                    <h4>{isCreditNote ? 'New refund' : 'New payment'}</h4>
+                    <h4>New payment</h4>
                     <p>Partial amounts are allowed. Max LKR {formatMoney(maxAmount)}.</p>
                   </div>
+                  <div className="inv-pay-mode" role="tablist" aria-label="Payment type">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={payMode === 'receipt'}
+                      className={payMode === 'receipt' ? 'is-active' : ''}
+                      onClick={() => setPayMode('receipt')}
+                    >
+                      Money received
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={payMode === 'credit'}
+                      className={payMode === 'credit' ? 'is-active' : ''}
+                      onClick={() => setPayMode('credit')}
+                    >
+                      Pay with credit note
+                    </button>
+                  </div>
+                  {payMode === 'credit' ? (
+                    <CreditNotePayPanel
+                      invoice={invoice}
+                      balanceDue={balanceDue}
+                      onPaid={(updated) => {
+                        if (updated) onInvoiceUpdated?.(updated);
+                        refetch();
+                      }}
+                    />
+                  ) : (
                   <form onSubmit={handleAdd} className="inv-settle-form">
                     <div className="inv-field inv-settle-amount">
                       <label htmlFor="pay-amount">
@@ -492,6 +660,7 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                           : 'Save payment'}
                     </button>
                   </form>
+                  )}
                 </>
               )}
             </section>
@@ -559,20 +728,15 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
                           </a>
                         ) : null}
                       </div>
-                      {p.source_credit_note_id ? (
-                        <span className="inv-settle-history-tag" title="Void the credit note to reverse this">
-                          From credit note
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="inv-btn inv-btn--ghost inv-btn--danger-ghost inv-settle-void"
-                          disabled={voiding}
-                          onClick={() => setVoidPaymentId(p.id)}
-                        >
-                          Void
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="inv-btn inv-btn--ghost inv-btn--danger-ghost inv-settle-void"
+                        disabled={voiding}
+                        onClick={() => setVoidPaymentId(p.id)}
+                        title={p.source_credit_note_id ? 'Void - the credit goes back to the credit note' : 'Void'}
+                      >
+                        Void
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -587,7 +751,9 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
           message={
             isCreditNote
               ? 'Void this refund? It stays in history but is excluded from totals.'
-              : 'Void this payment receipt? It stays in history but is excluded from totals.'
+              : payments.find((p) => p.id === voidPaymentId)?.source_credit_note_id
+                ? 'Void this credit note payment? The amount goes back to the credit note and can be used again.'
+                : 'Void this payment receipt? It stays in history but is excluded from totals.'
           }
           confirmLabel={isCreditNote ? 'Void refund' : 'Void payment'}
           danger

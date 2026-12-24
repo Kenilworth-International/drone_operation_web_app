@@ -180,8 +180,8 @@ function DocRow({ inv, busy, onView, onPdf, onPay }) {
             className="inv-btn inv-btn--ghost inv-btn--icon"
             disabled={busy}
             onClick={() => onPay(inv)}
-            title={credit ? 'Apply credit as plantation payment' : 'Record payment received'}
-            aria-label={credit ? 'Apply credit' : 'Record payment'}
+            title={credit ? 'Credit available - see where it can be used' : 'Record payment or pay with credit note'}
+            aria-label={credit ? 'Credit usage' : 'Record payment'}
           >
             <FiCreditCard />
           </button>

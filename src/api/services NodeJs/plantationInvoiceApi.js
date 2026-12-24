@@ -353,10 +353,22 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['PlantationInvoiceEmails'],
     }),
-    applyPlantationCreditNote: builder.mutation({
+    getPlantationInvoiceAvailableCredits: builder.query({
       queryFn: async (invoiceId) => {
         const result = await nodeBackendBaseQuery(
-          { url: `/api/plantation-invoices/${invoiceId}/apply-credit`, method: 'POST', body: {} },
+          { url: `/api/plantation-invoices/${invoiceId}/available-credits`, method: 'GET' },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || { credits: [] } };
+      },
+      providesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
+    }),
+    payPlantationInvoiceWithCredits: builder.mutation({
+      queryFn: async ({ invoiceId, ...body }) => {
+        const result = await nodeBackendBaseQuery(
+          { url: `/api/plantation-invoices/${invoiceId}/credit-payments`, method: 'POST', body },
           {},
           {}
         );
@@ -408,5 +420,6 @@ export const {
   useListPlantationInvoiceEmailHistoryQuery,
   useRetryPlantationInvoiceEmailMutation,
   useGetPlantationLedgerQuery,
-  useApplyPlantationCreditNoteMutation,
+  useGetPlantationInvoiceAvailableCreditsQuery,
+  usePayPlantationInvoiceWithCreditsMutation,
 } = plantationInvoiceApi;

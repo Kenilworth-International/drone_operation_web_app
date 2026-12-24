@@ -1110,32 +1110,6 @@ export default function CreatePlantationInvoiceModal({
                 </div>
               ) : null}
 
-              {isPre && !hasSystemPriorCredit ? (
-                <div className="inv-callout inv-callout--final pre-invoice-m2-callout">
-                  <div className="inv-callout-body pre-invoice-m2-callout-body">
-                    <div className="pre-invoice-m2-copy">
-                      <strong>No {m2MonthLabel} credit note in system</strong>
-                      <p>
-                        Temporary: enter the {m2MonthLabel} credit note balance manually if there
-                        was an unused credit for that month. Leave blank or 0 if none.
-                      </p>
-                    </div>
-                    <div className="pre-invoice-basis-field pre-invoice-m2-field">
-                      <label htmlFor="inv-manual-m2">{m2MonthLabel} credit note (LKR)</label>
-                      <input
-                        id="inv-manual-m2"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={manualPriorCredit}
-                        onChange={(e) => setManualPriorCredit(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
               {isFinal &&
               (draft.reconciliation || draft.linked_pre_invoice || priorCredit > 0) ? (
                 <div
