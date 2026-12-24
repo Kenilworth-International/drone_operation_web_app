@@ -23,12 +23,15 @@ const monthLabel = (ymd) => {
   return m ? `${MONTHS_SHORT[Number(m[2]) - 1]} ${m[1]}` : '-';
 };
 
-/** Last 36 months (newest first) so users pick cleanly instead of fighting native <input type="month">. */
+/**
+ * Previous credit notes must be before the ledger start (Nov 2026). Newest first: Oct 2026, Sep 2026, ...
+ * Dropdown instead of a native month input so later months cannot be picked at all.
+ */
+const LAST_PREVIOUS_MONTH = new Date(2026, 9, 1); // October 2026
 const buildMonthOptions = () => {
-  const now = new Date();
   const list = [];
   for (let i = 0; i < 36; i += 1) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const d = new Date(LAST_PREVIOUS_MONTH.getFullYear(), LAST_PREVIOUS_MONTH.getMonth() - i, 1);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     list.push({ value: `${y}-${m}`, label: `${MONTHS_FULL[d.getMonth()]} ${y}` });
@@ -132,8 +135,8 @@ export default function PreviousCreditNotesModal({ plantations = [], initialPlan
               Add previous credit notes
             </h3>
             <small className="inv-prev-cn-sub">
-              Pre-system credit notes (CN1 - CN46). Balances become selectable in &quot;Pay with credit note&quot; on
-              invoices 2 months later or after.
+              Pre-system credit notes (CN1 - CN46), months before November 2026. Enter the balance still left. It
+              becomes selectable in &quot;Pay with credit note&quot; on invoices 2 months later or after.
             </small>
           </div>
           <button type="button" className="plantation-invoice-modal-close" onClick={onClose} aria-label="Close">
