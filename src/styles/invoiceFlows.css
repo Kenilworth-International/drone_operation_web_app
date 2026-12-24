@@ -2523,6 +2523,148 @@
   color: var(--inv-ink);
 }
 
+/* Add previous credit notes (temporary, CN1 - CN46) */
+.inv-prev-cn {
+  max-width: 720px;
+  width: calc(100vw - 32px);
+}
+
+.inv-prev-cn .plantation-invoice-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}
+
+.inv-prev-cn-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.inv-prev-cn-scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.inv-prev-cn-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.inv-prev-cn-none {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.inv-prev-cn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.inv-prev-cn-table th,
+.inv-prev-cn-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: right;
+}
+
+.inv-prev-cn-table th:first-child,
+.inv-prev-cn-table td:first-child,
+.inv-prev-cn-table th:nth-child(2),
+.inv-prev-cn-table td:nth-child(2) {
+  text-align: left;
+}
+
+.inv-prev-cn-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.inv-prev-cn-table td.is-left {
+  font-weight: 700;
+  color: #047857;
+}
+
+.inv-prev-cn-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inv-prev-cn-row {
+  display: grid;
+  grid-template-columns: 150px 170px minmax(0, 1fr) 36px;
+  gap: 8px;
+  align-items: center;
+}
+
+.inv-prev-cn-row--head span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.inv-prev-cn-row > input,
+.inv-prev-cn-no input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.inv-prev-cn-row > input[type='number'] {
+  text-align: right;
+}
+
+.inv-prev-cn-no {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.inv-prev-cn-no span {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #92400e;
+  background: #fffbeb;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+.inv-prev-cn-no input {
+  border: 0;
+  border-radius: 0;
+}
+
+.inv-prev-cn-add {
+  margin-top: 8px;
+}
+
+.inv-prev-cn-total {
+  margin-right: auto;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.inv-prev-cn-total strong {
+  color: #0f172a;
+}
+
 .inv-settle-void {
   grid-column: 2;
   grid-row: 1 / span 2;

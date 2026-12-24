@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Bars } from 'react-loader-spinner';
-import { FiCalendar, FiClock, FiCreditCard, FiDownload, FiEye, FiRefreshCw } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiCreditCard, FiDownload, FiEye, FiPlusCircle, FiRefreshCw } from 'react-icons/fi';
 import {
   useListPlantationInvoicesQuery,
   useLazyGetPlantationInvoiceByIdQuery,
@@ -10,6 +10,7 @@ import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/pla
 import PlantationInvoicePrint from './PlantationInvoicePrint';
 import { PaymentDrawer } from './PlantationInvoiceHistory';
 import PlantationLedger from './PlantationLedger';
+import PreviousCreditNotesModal from './PreviousCreditNotesModal';
 import { downloadPlantationInvoicePdf } from './plantationInvoicePdfExport';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
@@ -94,7 +95,9 @@ function DocRow({ inv, busy, onView, onPdf, onPay }) {
           {typeLabel}
         </span>
         <strong>#{inv.invoice_no}</strong>
-        <small>Issued {formatDisplayDate(inv.invoice_date)}</small>
+        <small>
+          {inv.previous_credit_note ? 'Previous credit note (entered manually)' : `Issued ${formatDisplayDate(inv.invoice_date)}`}
+        </small>
         {credit && Array.isArray(inv.credit_note_payments) && inv.credit_note_payments.length ? (
           <div className="inv-period-doc__chips">
             {inv.credit_note_payments.map((p) => (
@@ -154,26 +157,30 @@ function DocRow({ inv, busy, onView, onPdf, onPay }) {
         <span className={`inv-badge inv-badge--${credit && status === 'paid' ? 'paid' : status}`}>
           {statusLabel(inv)}
         </span>
-        <button
-          type="button"
-          className="inv-btn inv-btn--ghost inv-btn--icon"
-          disabled={busy}
-          onClick={() => onView(inv.id)}
-          title="View document"
-          aria-label="View document"
-        >
-          <FiEye />
-        </button>
-        <button
-          type="button"
-          className="inv-btn inv-btn--ghost inv-btn--icon"
-          disabled={busy}
-          onClick={() => onPdf(inv.id)}
-          title="Download PDF"
-          aria-label="Download PDF"
-        >
-          <FiDownload />
-        </button>
+        {inv.previous_credit_note ? null : (
+          <>
+            <button
+              type="button"
+              className="inv-btn inv-btn--ghost inv-btn--icon"
+              disabled={busy}
+              onClick={() => onView(inv.id)}
+              title="View document"
+              aria-label="View document"
+            >
+              <FiEye />
+            </button>
+            <button
+              type="button"
+              className="inv-btn inv-btn--ghost inv-btn--icon"
+              disabled={busy}
+              onClick={() => onPdf(inv.id)}
+              title="Download PDF"
+              aria-label="Download PDF"
+            >
+              <FiDownload />
+            </button>
+          </>
+        )}
         {open > 0.009 ? (
           <button
             type="button"
@@ -213,6 +220,7 @@ export default function PlantationInvoicePayments() {
   const [search, setSearch] = useState('');
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [showPreviousCn, setShowPreviousCn] = useState(false);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
 
   const listQuery = useListPlantationInvoicesQuery(
@@ -445,6 +453,15 @@ export default function PlantationInvoicePayments() {
               <div className="inv-toolbar-actions">
                 <button
                   type="button"
+                  className="inv-btn inv-btn--ghost"
+                  onClick={() => setShowPreviousCn(true)}
+                  title="Temporary: enter credit notes issued before the system (CN1 - CN46)"
+                >
+                  <FiPlusCircle />
+                  Add previous credit notes
+                </button>
+                <button
+                  type="button"
                   className="inv-btn inv-btn--secondary"
                   onClick={() => listQuery.refetch()}
                   disabled={loading}
@@ -571,6 +588,17 @@ export default function PlantationInvoicePayments() {
           onClose={() => setPaymentInvoice(null)}
           onInvoiceUpdated={(inv) => {
             setPaymentInvoice(inv);
+            listQuery.refetch();
+          }}
+        />
+      ) : null}
+
+      {showPreviousCn ? (
+        <PreviousCreditNotesModal
+          plantations={plantations}
+          initialPlantationId={plantationFilter}
+          onClose={() => {
+            setShowPreviousCn(false);
             listQuery.refetch();
           }}
         />

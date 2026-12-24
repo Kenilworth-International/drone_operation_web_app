@@ -463,12 +463,14 @@ export function PaymentDrawer({ invoice, onClose, onInvoiceUpdated }) {
               </div>
               {isCreditNote ? (
                 <>
+                  {invoice.previous_credit_note ? null : (
+                    <div>
+                      <span>Prepaid</span>
+                      <strong>{formatMoney(invoice.prepaid_applied)}</strong>
+                    </div>
+                  )}
                   <div>
-                    <span>Prepaid</span>
-                    <strong>{formatMoney(invoice.prepaid_applied)}</strong>
-                  </div>
-                  <div>
-                    <span>Credit</span>
+                    <span>{invoice.previous_credit_note ? 'Previous credit (manual)' : 'Credit'}</span>
                     <strong>{formatMoney(creditAmount)}</strong>
                   </div>
                   <div>

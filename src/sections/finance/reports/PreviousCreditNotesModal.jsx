@@ -1,0 +1,278 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { toast } from 'react-toastify';
+import { Bars } from 'react-loader-spinner';
+import { FiPlus, FiTrash2 } from 'react-icons/fi';
+import {
+  useListPreviousCreditNotesQuery,
+  useCreatePreviousCreditNotesMutation,
+} from '../../../api/services NodeJs/plantationInvoiceApi';
+import { useGetEstatesListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
+
+const formatMoney = (n) =>
+  Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = (ymd) => {
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})/);
+  return m ? `${MONTHS_SHORT[Number(m[2]) - 1]} ${m[1]}` : '-';
+};
+
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+const emptyRow = () => ({ key: `${Date.now()}-${Math.random()}`, cn_no: '', month: '', amount: '' });
+
+/**
+ * Temporary: enter credit notes issued before the system (CN1 - CN46) with their remaining balance,
+ * so they can be used as payment on later invoices (Pay with credit note, M+2 rule).
+ */
+export default function PreviousCreditNotesModal({ plantations = [], initialPlantationId = '', onClose }) {
+  const [plantationId, setPlantationId] = useState(initialPlantationId ? String(initialPlantationId) : '');
+  const [estateId, setEstateId] = useState('');
+  const [rows, setRows] = useState([emptyRow()]);
+
+  const plantation = plantations.find((p) => String(p.id) === String(plantationId));
+  const estateMode = plantation != null && Number(plantation.plantation_invoicing) === 0;
+
+  const { data: estatesPayload, isFetching: estatesLoading } = useGetEstatesListQuery(plantationId, {
+    skip: !plantationId || !estateMode,
+  });
+  const estates = useMemo(() => {
+    const raw = estatesPayload?.data ?? estatesPayload;
+    return Array.isArray(raw) ? raw : [];
+  }, [estatesPayload]);
+
+  const ready = Boolean(plantationId) && (!estateMode || Boolean(estateId));
+  const { data: existing = [], isFetching: existingLoading } = useListPreviousCreditNotesQuery(
+    { plantation_id: plantationId, estate_id: estateMode ? estateId : undefined },
+    { skip: !ready, refetchOnMountOrArgChange: true }
+  );
+  const [createPrevious, { isLoading: saving }] = useCreatePreviousCreditNotesMutation();
+
+  useEffect(() => {
+    setEstateId('');
+  }, [plantationId]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const updateRow = (key, field, value) =>
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
+  const removeRow = (key) => setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
+
+  const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const scopeName = estateMode
+    ? `${estates.find((e) => String(e.id) === String(estateId))?.estate || 'estate'} (${plantation?.plantation || ''})`
+    : plantation?.plantation || '';
+
+  const save = async () => {
+    const entries = rows
+      .filter((r) => r.cn_no || r.month || r.amount)
+      .map((r) => ({ cn_no: `CN${String(r.cn_no).replace(/^CN/i, '').trim()}`, month: r.month, amount: Number(r.amount) }));
+    if (!entries.length) {
+      toast.error('Add at least one credit note');
+      return;
+    }
+    const bad = entries.findIndex((e) => !/^CN\d+$/.test(e.cn_no) || !e.month || !(e.amount > 0));
+    if (bad >= 0) {
+      toast.error(`Row ${bad + 1}: fill CN number, month and balance`);
+      return;
+    }
+    try {
+      const res = await createPrevious({
+        plantation_id: Number(plantationId),
+        estate_id: estateMode ? Number(estateId) : undefined,
+        entries,
+      }).unwrap();
+      toast.success(`Saved ${(res?.created || []).map((c) => c.invoice_no).join(', ')} for ${scopeName}`);
+      setRows([emptyRow()]);
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Could not save previous credit notes');
+    }
+  };
+
+  return createPortal(
+    <div className="plantation-invoice-modal-overlay" role="presentation" onClick={onClose}>
+      <div
+        className="plantation-invoice-modal inv-prev-cn"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inv-prev-cn-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="plantation-invoice-modal-header">
+          <div>
+            <h3 id="inv-prev-cn-title" style={{ margin: 0 }}>
+              Add previous credit notes
+            </h3>
+            <small className="inv-prev-cn-sub">
+              Temporary - credit notes issued before the system (CN1 - CN46). Their balance can then be used with
+              &quot;Pay with credit note&quot; on invoices 2 months later or after.
+            </small>
+          </div>
+          <button type="button" className="plantation-invoice-modal-close" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </header>
+
+        <div className="plantation-invoice-modal-body">
+          <div className="inv-prev-cn-scope">
+            <div className="inv-field">
+              <label htmlFor="prev-cn-plantation">Plantation</label>
+              <select id="prev-cn-plantation" value={plantationId} onChange={(e) => setPlantationId(e.target.value)}>
+                <option value="">Select plantation…</option>
+                {plantations.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.plantation}
+                    {Number(p.plantation_invoicing) === 0 ? ' (per estate)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {estateMode ? (
+              <div className="inv-field">
+                <label htmlFor="prev-cn-estate">Estate (billed per estate)</label>
+                <select
+                  id="prev-cn-estate"
+                  value={estateId}
+                  onChange={(e) => setEstateId(e.target.value)}
+                  disabled={estatesLoading}
+                >
+                  <option value="">{estatesLoading ? 'Loading estates…' : 'Select estate…'}</option>
+                  {estates.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.estate}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          {!ready ? (
+            <div className="inv-settle-history-empty">
+              {plantationId ? 'Select the estate this plantation is billed to.' : 'Select a plantation to start.'}
+            </div>
+          ) : (
+            <>
+              <section className="inv-prev-cn-section">
+                <h4>Already added for {scopeName}</h4>
+                {existingLoading ? (
+                  <div className="inv-loading" style={{ padding: '12px 0' }}>
+                    <Bars height={24} width={24} color="#1d4ed8" ariaLabel="loading" />
+                  </div>
+                ) : existing.length === 0 ? (
+                  <p className="inv-prev-cn-none">None yet.</p>
+                ) : (
+                  <table className="inv-prev-cn-table">
+                    <thead>
+                      <tr>
+                        <th>Credit note</th>
+                        <th>Month</th>
+                        <th>Balance</th>
+                        <th>Used</th>
+                        <th>Left</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {existing.map((cn) => (
+                        <tr key={cn.id}>
+                          <td>{cn.invoice_no}</td>
+                          <td>{monthLabel(cn.period_start)}</td>
+                          <td>{formatMoney(cn.credit_amount)}</td>
+                          <td>{formatMoney(cn.credit_used)}</td>
+                          <td className="is-left">{formatMoney(cn.credit_remaining)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+
+              <section className="inv-prev-cn-section">
+                <h4>New entries</h4>
+                <div className="inv-prev-cn-rows">
+                  <div className="inv-prev-cn-row inv-prev-cn-row--head">
+                    <span>Credit note no</span>
+                    <span>Month</span>
+                    <span>Balance (LKR)</span>
+                    <span />
+                  </div>
+                  {rows.map((r) => (
+                    <div key={r.key} className="inv-prev-cn-row">
+                      <div className="inv-prev-cn-no">
+                        <span>CN</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="46"
+                          step="1"
+                          value={r.cn_no}
+                          onChange={(e) => updateRow(r.key, 'cn_no', e.target.value)}
+                          placeholder="40"
+                          aria-label="Credit note number"
+                        />
+                      </div>
+                      <input
+                        type="month"
+                        max={thisMonth()}
+                        value={r.month}
+                        onChange={(e) => updateRow(r.key, 'month', e.target.value)}
+                        aria-label="Credit note month"
+                      />
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={r.amount}
+                        onChange={(e) => updateRow(r.key, 'amount', e.target.value)}
+                        placeholder="0.00"
+                        aria-label="Credit balance"
+                      />
+                      <button
+                        type="button"
+                        className="inv-btn inv-btn--ghost inv-btn--icon"
+                        onClick={() => removeRow(r.key)}
+                        disabled={rows.length === 1}
+                        aria-label="Remove row"
+                        title="Remove row"
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="inv-btn inv-btn--ghost inv-prev-cn-add"
+                  onClick={() => setRows((prev) => [...prev, emptyRow()])}
+                >
+                  <FiPlus /> Add row
+                </button>
+              </section>
+            </>
+          )}
+        </div>
+
+        <footer className="plantation-invoice-modal-footer">
+          {ready ? (
+            <span className="inv-prev-cn-total">
+              Total <strong>LKR {formatMoney(total)}</strong>
+            </span>
+          ) : null}
+          <button type="button" className="inv-btn inv-btn--secondary" onClick={onClose} disabled={saving}>
+            Close
+          </button>
+          <button type="button" className="inv-btn inv-btn--primary" onClick={() => void save()} disabled={!ready || saving}>
+            {saving ? 'Saving…' : 'Save credit notes'}
+          </button>
+        </footer>
+      </div>
+    </div>,
+    document.body
+  );
+}
