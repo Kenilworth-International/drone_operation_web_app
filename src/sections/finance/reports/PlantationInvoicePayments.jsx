@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Bars } from 'react-loader-spinner';
-import { FiCalendar, FiClock, FiCreditCard, FiDownload, FiEye, FiPlusCircle, FiRefreshCw } from 'react-icons/fi';
+import { FiCalendar, FiCheckCircle, FiClock, FiCreditCard, FiDownload, FiEye, FiPlusCircle, FiRefreshCw } from 'react-icons/fi';
 import {
   useListPlantationInvoicesQuery,
   useLazyGetPlantationInvoiceByIdQuery,
@@ -11,6 +11,7 @@ import PlantationInvoicePrint from './PlantationInvoicePrint';
 import { PaymentDrawer } from './PlantationInvoiceHistory';
 import PlantationLedger from './PlantationLedger';
 import PreviousCreditNotesModal from './PreviousCreditNotesModal';
+import PreviousInvoiceSettlementsModal from './PreviousInvoiceSettlementsModal';
 import { downloadPlantationInvoicePdf } from './plantationInvoicePdfExport';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
@@ -221,6 +222,7 @@ export default function PlantationInvoicePayments() {
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [showPreviousCn, setShowPreviousCn] = useState(false);
+  const [showPrevSettle, setShowPrevSettle] = useState(false);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
 
   const listQuery = useListPlantationInvoicesQuery(
@@ -462,6 +464,15 @@ export default function PlantationInvoicePayments() {
                 </button>
                 <button
                   type="button"
+                  className="inv-btn inv-btn--ghost"
+                  onClick={() => setShowPrevSettle(true)}
+                  title="Temporary: settle leftover credit note balance with previous invoices"
+                >
+                  <FiCheckCircle />
+                  Settle with previous invoices
+                </button>
+                <button
+                  type="button"
                   className="inv-btn inv-btn--secondary"
                   onClick={() => listQuery.refetch()}
                   disabled={loading}
@@ -599,6 +610,17 @@ export default function PlantationInvoicePayments() {
           initialPlantationId={plantationFilter}
           onClose={() => {
             setShowPreviousCn(false);
+            listQuery.refetch();
+          }}
+        />
+      ) : null}
+
+      {showPrevSettle ? (
+        <PreviousInvoiceSettlementsModal
+          plantations={plantations}
+          initialPlantationId={plantationFilter}
+          onClose={() => {
+            setShowPrevSettle(false);
             listQuery.refetch();
           }}
         />

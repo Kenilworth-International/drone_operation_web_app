@@ -461,7 +461,7 @@
 
 .plantation-invoice-history .inv-toolbar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: flex-start;
   gap: 10px;
@@ -480,9 +480,10 @@
 .plantation-invoice-history .inv-toolbar-actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: flex-end;
-  margin: 0;
-  gap: 0;
+  margin: 0 0 0 auto;
+  gap: 8px;
 }
 
 .plantation-invoice-history .inv-field {
@@ -2521,6 +2522,52 @@
 
 .inv-cn-pick-total strong {
   color: var(--inv-ink);
+}
+
+/* Settle leftover credit with previous invoices (temporary) */
+.inv-prev-settle {
+  max-width: 860px;
+  width: min(860px, calc(100vw - 32px));
+}
+
+.inv-prev-settle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1fr) 148px 34px;
+  gap: 8px;
+  align-items: center;
+}
+
+.inv-prev-settle-row select,
+.inv-prev-settle-inv,
+.inv-prev-settle-date {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.inv-prev-settle .inv-prev-cn-table th:nth-child(3),
+.inv-prev-settle .inv-prev-cn-table td:nth-child(3) {
+  text-align: left;
+}
+
+.inv-prev-settle .inv-prev-cn-table td:last-child {
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .inv-prev-settle-row {
+    grid-template-columns: minmax(0, 1fr) 34px;
+  }
+  .inv-prev-settle-row--head,
+  .inv-prev-cn-row--head.inv-prev-settle-row {
+    display: none;
+  }
 }
 
 /* Add previous credit notes (temporary, CN1 - CN46) */

@@ -379,6 +379,48 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       providesTags: ['PlantationInvoices'],
     }),
+    listPreviousInvoiceSettlements: builder.query({
+      queryFn: async ({ plantation_id, estate_id }) => {
+        const params = new URLSearchParams({ plantation_id: String(plantation_id) });
+        if (estate_id) params.set('estate_id', String(estate_id));
+        const result = await nodeBackendBaseQuery(
+          { url: `/api/plantation-invoices/previous-invoice-settlements?${params.toString()}`, method: 'GET' },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      providesTags: ['PlantationInvoices'],
+    }),
+    createPreviousInvoiceSettlements: builder.mutation({
+      queryFn: async (body) => {
+        const result = await nodeBackendBaseQuery(
+          { url: '/api/plantation-invoices/previous-invoice-settlements', method: 'POST', body },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
+    }),
+    voidPreviousInvoiceSettlement: builder.mutation({
+      queryFn: async (settlementId) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: `/api/plantation-invoices/previous-invoice-settlements/${settlementId}/void`,
+            method: 'POST',
+            body: {},
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
+    }),
     createPreviousCreditNotes: builder.mutation({
       queryFn: async (body) => {
         const result = await nodeBackendBaseQuery(
@@ -450,4 +492,7 @@ export const {
   usePayPlantationInvoiceWithCreditsMutation,
   useListPreviousCreditNotesQuery,
   useCreatePreviousCreditNotesMutation,
+  useListPreviousInvoiceSettlementsQuery,
+  useCreatePreviousInvoiceSettlementsMutation,
+  useVoidPreviousInvoiceSettlementMutation,
 } = plantationInvoiceApi;
