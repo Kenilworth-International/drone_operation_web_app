@@ -785,8 +785,11 @@ const MONTH_OPTIONS = [
 ];
 
 function buildYearOptions(span = 6) {
-  const current = new Date().getFullYear();
+  const now = new Date();
+  const current = now.getFullYear();
   const years = [];
+  // In December, pre-invoices are created for January of the next year.
+  if (now.getMonth() === 11) years.push(current + 1);
   for (let y = current; y >= current - span; y -= 1) {
     years.push(y);
   }
