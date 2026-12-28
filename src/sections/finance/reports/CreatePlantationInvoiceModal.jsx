@@ -472,10 +472,18 @@ export default function CreatePlantationInvoiceModal({
         spreadRate: nextSpread,
         scoutRate: nextScout,
       });
+      const completedApplied = Array.isArray(prev.completed_line_items)
+        ? applyMissionRatesToLineItems(prev.completed_line_items, {
+            sprayRate: nextSpray,
+            spreadRate: nextSpread,
+            scoutRate: nextScout,
+          })
+        : null;
       return {
         ...prev,
         line_items: applied.line_items,
         subtotal: applied.subtotal,
+        completed_line_items: completedApplied ? completedApplied.line_items : prev.completed_line_items,
         plantation: {
           ...(prev.plantation || {}),
           spray_rate: nextSpray !== '' && nextSpray != null ? Number(nextSpray) : prev.plantation?.spray_rate,
@@ -644,12 +652,15 @@ export default function CreatePlantationInvoiceModal({
       ? effectiveManualPrior
       : systemPriorCredit;
   const coverage = Math.round((prepaid + priorCredit) * 100) / 100;
-  const previewNet =
-    preview && coverage > 0
+  const isCreditNote =
+    isFinal &&
+    (draft?.document_kind === 'credit_note' || String(draft?.invoice_type || '') === 'credit_note');
+  const differenceCreditNote = isCreditNote && draft?.credit_note_basis === 'billed_minus_completed';
+  const previewNet = differenceCreditNote
+    ? preview?.total
+    : preview && coverage > 0
       ? Math.round((preview.total - coverage) * 100) / 100
       : preview?.total;
-  const isCreditNote =
-    isFinal && coverage > 0 && Number.isFinite(previewNet) && previewNet < -0.009;
   const m2MonthLabel = formatMonthLabel(draft?.m2_period_start);
 
   /** Credit note only: what the pre-invoice charged vs actual work, split into services / fuel / taxes. */
@@ -657,12 +668,34 @@ export default function CreatePlantationInvoiceModal({
     const pre = draft?.linked_pre_invoice;
     if (!isCreditNote || !preview || !displayDraft || !pre || pre.subtotal == null) return null;
     const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const fuelPrice = Number(monthlyFuelPrice);
+    const completedDraft = applyFuelSurchargeToDraft(
+      {
+        line_items: Array.isArray(draft?.completed_line_items)
+          ? draft.completed_line_items
+          : Array.isArray(draft?.line_items)
+            ? draft.line_items
+            : [],
+        subtotal: 0,
+      },
+      {
+        enabled: includeFuelSurcharge && Number.isFinite(fuelPrice),
+        fuelPrice,
+        baseFuelPrice: fuelBasePrice,
+        litersPerHa: fuelLitersPerHa,
+      }
+    );
+    const completedPreview = computePreviewTaxes(
+      completedDraft?.subtotal || 0,
+      taxTypes,
+      selectedTaxIds
+    );
     const actualFuel = r2(
-      (displayDraft.line_items || [])
+      (completedDraft?.line_items || [])
         .filter((li) => li && li.line_type === 'fuel_surcharge')
         .reduce((s, li) => s + (Number(li.amount) || 0), 0)
     );
-    const actualServices = r2((displayDraft.subtotal || 0) - actualFuel);
+    const actualServices = r2((completedDraft?.subtotal || 0) - actualFuel);
     const preFuel = r2(pre.fuel_amount);
     const preServices = r2((Number(pre.subtotal) || 0) - preFuel);
 
@@ -672,7 +705,7 @@ export default function CreatePlantationInvoiceModal({
     ];
 
     const actualTaxById = new Map(
-      (preview.tax_lines || []).map((t) => [String(t.tax_type_id), t])
+      (completedPreview.tax_lines || []).map((t) => [String(t.tax_type_id), t])
     );
     const seen = new Set();
     (pre.tax_lines || []).forEach((t) => {
@@ -686,7 +719,7 @@ export default function CreatePlantationInvoiceModal({
         isTax: true,
       });
     });
-    (preview.tax_lines || []).forEach((t) => {
+    (completedPreview.tax_lines || []).forEach((t) => {
       const id = String(t.tax_type_id);
       if (seen.has(id)) return;
       rows.push({ key: `tax-${id}`, label: t.tax_name || 'Tax', pre: 0, actual: r2(t.tax_amount), isTax: true });
@@ -694,12 +727,14 @@ export default function CreatePlantationInvoiceModal({
 
     const withReturned = rows.map((row) => ({ ...row, returned: r2(row.pre - row.actual) }));
     const componentsReturned = r2(withReturned.reduce((s, row) => s + row.returned, 0));
-    const creditAmount = r2(Math.abs(previewNet || 0));
+    const creditAmount = differenceCreditNote
+      ? r2(preview.total || 0)
+      : r2(Math.abs(previewNet || 0));
     const other = r2(creditAmount - componentsReturned);
     return {
       rows: withReturned,
       preTotal: r2(pre.total),
-      actualTotal: r2(preview.total),
+      actualTotal: r2(completedPreview.total),
       other,
       creditAmount,
     };
@@ -1119,7 +1154,9 @@ export default function CreatePlantationInvoiceModal({
                   <div className="inv-callout-body">
                     <strong>
                       {isCreditNote
-                        ? 'Credit note (coverage exceeds sprayed work — not a tax invoice)'
+                        ? differenceCreditNote
+                          ? 'Credit note (billed Ha minus completed Ha — not a tax invoice)'
+                          : 'Credit note (coverage exceeds sprayed work — not a tax invoice)'
                         : 'Advance / credit reconciliation'}
                     </strong>
                     {priorCredit > 0 ? (
@@ -1436,41 +1473,16 @@ export default function CreatePlantationInvoiceModal({
                       <span>Total</span>
                       <span>LKR {formatMoney(preview.total)}</span>
                     </div>
-                    {coverage > 0 ? (
+                    {isCreditNote ? (
                       <>
-                        {prepaid > 0 ? (
-                          <div>
-                            <span>
-                              Pre-invoice billed
-                              {draft?.linked_pre_invoice?.invoice_no
-                                ? ` (#${draft.linked_pre_invoice.invoice_no})`
-                                : ''}
-                            </span>
-                            <span>− {formatMoney(prepaid)}</span>
-                          </div>
-                        ) : null}
-                        {priorCredit > 0 ? (
-                          <div>
-                            <span>
-                              {isPre
-                                ? `${m2MonthLabel} credit note`
-                                : `${m2MonthLabel} credit on pre`}
-                            </span>
-                            <span>− {formatMoney(priorCredit)}</span>
-                          </div>
-                        ) : null}
-                        <div className="balance">
-                          <span>
-                            {isCreditNote
-                              ? 'Credit amount (balance)'
-                              : 'Settlement balance due'}
-                          </span>
-                          <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
-                        </div>
+                      <div className="balance">
+                        <span>Total credit</span>
+                        <span>LKR {formatMoney(differenceCreditNote ? preview.total || 0 : Math.abs(previewNet || 0))}</span>
+                      </div>
                         {creditBreakdown ? (
                           <div className="inv-credit-breakdown">
                             <div className="inv-credit-breakdown__title">
-                              Credit breakdown — what is returned
+                              Credit breakdown — billed minus completed
                             </div>
                             <table className="inv-credit-breakdown__table">
                               <thead>
@@ -1514,6 +1526,34 @@ export default function CreatePlantationInvoiceModal({
                             </table>
                           </div>
                         ) : null}
+                      </>
+                    ) : coverage > 0 ? (
+                      <>
+                        {prepaid > 0 ? (
+                          <div>
+                            <span>
+                              Pre-invoice billed
+                              {draft?.linked_pre_invoice?.invoice_no
+                                ? ` (#${draft.linked_pre_invoice.invoice_no})`
+                                : ''}
+                            </span>
+                            <span>− {formatMoney(prepaid)}</span>
+                          </div>
+                        ) : null}
+                        {priorCredit > 0 ? (
+                          <div>
+                            <span>
+                              {isPre
+                                ? `${m2MonthLabel} credit note`
+                                : `${m2MonthLabel} credit on pre`}
+                            </span>
+                            <span>− {formatMoney(priorCredit)}</span>
+                          </div>
+                        ) : null}
+                        <div className="balance">
+                          <span>Settlement balance due</span>
+                          <span>LKR {formatMoney(Math.abs(previewNet || 0))}</span>
+                        </div>
                       </>
                     ) : (
                       <div className="balance">

@@ -320,11 +320,12 @@ export function downloadPlantationInvoicePdf(invoice) {
   ty += 5;
   drawTotal('TOTAL', formatMoney(invoice.total), ty);
   ty += 7;
-  if (Number(invoice.prepaid_applied) > 0) {
+  const creditNoteDoc = String(invoice.invoice_type) === 'credit_note';
+  if (!creditNoteDoc && Number(invoice.prepaid_applied) > 0) {
     drawTotal('PREPAID', `− ${formatMoney(invoice.prepaid_applied)}`, ty);
     ty += 5;
   }
-  if (Number(invoice.prior_credit_applied) > 0) {
+  if (!creditNoteDoc && Number(invoice.prior_credit_applied) > 0) {
     drawTotal('M-2 CREDIT', `− ${formatMoney(invoice.prior_credit_applied)}`, ty);
     ty += 5;
   }
@@ -347,8 +348,14 @@ export function downloadPlantationInvoicePdf(invoice) {
     drawTotal('REMAINING CREDIT', `LKR ${formatMoney(invoice.credit_remaining)}`, ty, true);
   } else {
     drawTotal(
-      isCredit ? 'CREDIT AMOUNT' : 'BALANCE DUE',
-      `LKR ${formatMoney(isCredit ? invoice.credit_amount : invoice.balance_due ?? invoice.total)}`,
+      isCredit ? 'TOTAL CREDIT' : 'BALANCE DUE',
+      `LKR ${formatMoney(
+        isCredit
+          ? invoice.credit_note_basis === 'billed_minus_completed'
+            ? invoice.total
+            : invoice.credit_amount
+          : invoice.balance_due ?? invoice.total
+      )}`,
       ty,
       true
     );

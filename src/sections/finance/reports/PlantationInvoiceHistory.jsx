@@ -821,7 +821,7 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
       invoice_type: typeFilter || undefined,
       status: statusFilter || undefined,
       include_voided: showVoided ? 1 : undefined,
-      limit: 200,
+      limit: 1000,
     },
     { skip: !yearFilter }
   );
@@ -867,18 +867,48 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
     }
   };
 
+  const voidBlockReason = (row) => {
+    if (!row) return '';
+    const type = String(row.invoice_type || '');
+    if (type === 'credit_note') {
+      if (Number(row.credit_paid_to_invoice) > 0.009) {
+        return 'This credit note is already used as payment. Void that payment first.';
+      }
+      if (Number(row.amount_paid) > 0.009) {
+        return 'This credit note has a refund recorded. Void that payment first.';
+      }
+      return '';
+    }
+    if (Number(row.amount_paid) > 0.009) {
+      return 'This invoice has a payment recorded. Void that payment first.';
+    }
+    return '';
+  };
+
   const openVoidInvoice = (row) => {
+    const blocked = voidBlockReason(row);
+    if (blocked) {
+      toast.error(blocked);
+      return;
+    }
     setVoidTarget(row);
   };
 
   const confirmVoidInvoice = async (reason) => {
     if (!voidTarget) return;
+    const blocked = voidBlockReason(voidTarget);
+    if (blocked) {
+      toast.error(blocked);
+      return;
+    }
     try {
       await voidInvoice({
         id: voidTarget.id,
         reason: reason?.trim() || undefined,
       }).unwrap();
-      toast.success(`Invoice #${voidTarget.invoice_no} voided`);
+      toast.success(
+        `${String(voidTarget.invoice_type) === 'credit_note' ? 'Credit note' : 'Invoice'} #${voidTarget.invoice_no} voided`
+      );
       setVoidTarget(null);
       refetch();
     } catch (err) {
@@ -1012,10 +1042,10 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
           <div className="inv-empty-icon" aria-hidden>
             <FiCreditCard />
           </div>
-          <strong>No invoices for this period</strong>
+          <strong>No invoices or credit notes for this period</strong>
           <p>
-            Try another year or month, or create a pre-invoice / settlement invoice first. Record
-            payments under Invoice Payments.
+            Try another year or month, or create a pre-invoice, settlement invoice, or credit note
+            first. Record payments under Invoice Payments.
           </p>
         </div>
       ) : (
@@ -1040,6 +1070,7 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
                 const type = String(row.invoice_type || 'post');
                 const status = String(row.status || 'unpaid');
                 const isVoided = Number(row.is_active) === 0;
+                const blocked = voidBlockReason(row);
                 const typeLabel =
                   type === 'pre' ? 'Pre' : type === 'credit_note' ? 'Credit' : 'Final';
                 return (
@@ -1095,9 +1126,14 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
                           <button
                             type="button"
                             className="inv-btn inv-btn--ghost inv-btn--danger-ghost"
-                            disabled={voidingInvoice}
+                            disabled={voidingInvoice || Boolean(blocked)}
                             onClick={() => openVoidInvoice(row)}
-                            title="Void so a corrected invoice can be created"
+                            title={
+                              blocked ||
+                              (type === 'credit_note'
+                                ? 'Void so a corrected credit note can be created'
+                                : 'Void so a corrected invoice can be created')
+                            }
                           >
                             Void
                           </button>
@@ -1121,11 +1157,15 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
               ? 'credit note'
               : 'final invoice'
         }`}
-        message={`Void #${voidTarget?.invoice_no}? It stays in history, but you can create a corrected invoice for the same estates and period.`}
+        message={`Void #${voidTarget?.invoice_no}? It stays in history, but you can create a corrected ${
+          String(voidTarget?.invoice_type) === 'credit_note' ? 'credit note' : 'invoice'
+        } for the same estates and period.`}
         reasonLabel="Reason (optional)"
         reasonDefault="Corrected plan / estate selection"
         reasonPlaceholder="Why is this invoice being voided?"
-        confirmLabel="Void invoice"
+        confirmLabel={
+          String(voidTarget?.invoice_type) === 'credit_note' ? 'Void credit note' : 'Void invoice'
+        }
         danger
         busy={voidingInvoice}
         onCancel={() => setVoidTarget(null)}

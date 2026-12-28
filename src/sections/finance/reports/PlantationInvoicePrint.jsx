@@ -276,13 +276,13 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                   <span>{formatMoney(invoice.amount_paid)}</span>
                 </div>
               ) : null}
-              {Number(invoice.prepaid_applied) > 0 ? (
+              {String(invoice.invoice_type) !== 'credit_note' && Number(invoice.prepaid_applied) > 0 ? (
                 <div>
                   <span>PREPAID APPLIED</span>
                   <span>{formatMoney(invoice.prepaid_applied)}</span>
                 </div>
               ) : null}
-              {Number(invoice.prior_credit_applied) > 0 ? (
+              {String(invoice.invoice_type) !== 'credit_note' && Number(invoice.prior_credit_applied) > 0 ? (
                 <div>
                   <span>M-2 CREDIT APPLIED</span>
                   <span>{formatMoney(invoice.prior_credit_applied)}</span>
@@ -318,7 +318,7 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                   Number(invoice.credit_paid_to_invoice) > 0
                     ? 'REMAINING CREDIT'
                     : String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
-                      ? 'CREDIT AMOUNT'
+                      ? 'TOTAL CREDIT'
                       : 'BALANCE DUE'}
                 </span>
                 <span className="balance-due-amount">
@@ -328,7 +328,9 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                       Number(invoice.credit_paid_to_invoice) > 0
                       ? invoice.credit_remaining
                       : String(invoice.invoice_type) === 'credit_note' || Number(invoice.credit_amount) > 0
-                        ? invoice.credit_amount
+                        ? invoice.credit_note_basis === 'billed_minus_completed'
+                          ? invoice.total
+                          : invoice.credit_amount
                         : invoice.balance_due ?? invoice.total
                   )}
                 </span>
