@@ -1052,10 +1052,50 @@
 
 @page {
   size: A4 portrait;
-  margin: 10mm;
+  margin: 10mm 12mm;
+}
+
+@page plantation-invoice {
+  size: A4 portrait;
+  margin: 10mm 12mm;
 }
 
 @media print {
+  /*
+   * The app shell offsets content by the 280px left nav and clips overflow-x.
+   * Print must ignore that, otherwise the left edge of the A4 invoice is cut off.
+   */
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .left-nav,
+  .top-nav,
+  .build-info-footer {
+    display: none !important;
+  }
+
+  /* Portaled invoice sits on <body>; hide the app so only the A4 sheet prints. */
+  body:has(> .plantation-invoice-print-portal) #root {
+    display: none !important;
+  }
+
+  .content-dashboard {
+    margin: 0 !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   /*
    * financialCards.css hides body * on print (voucher-only pattern).
    * Re-show plantation invoice / estate statement overlays so Print works.
@@ -1072,21 +1112,65 @@
     display: none !important;
   }
 
+  /* A4 print is under 768px, where home.css forces tables into a side scroller. */
+  .plantation-invoice-print-overlay table {
+    display: table !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .plantation-invoice-print-overlay thead {
+    display: table-header-group !important;
+  }
+
+  .plantation-invoice-print-overlay tbody {
+    display: table-row-group !important;
+  }
+
+  .plantation-invoice-print-overlay tfoot {
+    display: table-footer-group !important;
+  }
+
+  .plantation-invoice-print-overlay tr {
+    display: table-row !important;
+  }
+
+  .plantation-invoice-print-overlay th,
+  .plantation-invoice-print-overlay td {
+    display: table-cell !important;
+    min-width: 0 !important;
+  }
+
   .plantation-invoice-print-overlay,
   .plantation-invoice-preview-popup,
   .fuel-transport-voucher-print-overlay {
     position: absolute !important;
-    inset: 0 !important;
+    left: 0 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
     background: #fff !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: visible !important;
     z-index: auto !important;
+    display: block !important;
+  }
+
+  /* Invoice portal is already on <body>. Static flow keeps it inside the A4 page box. */
+  .plantation-invoice-print-portal {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   .plantation-invoice-preview-shell {
-    width: auto !important;
-    max-width: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
     max-height: none !important;
     overflow: visible !important;
     background: #fff !important;
@@ -1100,14 +1184,266 @@
     width: 100% !important;
     min-height: auto !important;
     height: auto !important;
-    max-width: none !important;
+    max-width: 100% !important;
     margin: 0 !important;
-    padding: 10mm 10mm 8mm !important;
+    padding: 1mm 0 1mm !important;
+    box-sizing: border-box !important;
     box-shadow: none !important;
+    font-size: 10px !important;
     page-break-after: avoid;
     /* Block layout on print — flex + min-height collapses body to blank page */
     display: block !important;
     overflow: visible !important;
+  }
+
+  /*
+   * A4 print matches the on-screen invoice / PDF:
+   * readable type, full table including AMOUNT, no horizontal scroll.
+   */
+  .plantation-invoice-print-portal .plantation-invoice-document,
+  .plantation-invoice-print-portal .estate-statement-document {
+    page: plantation-invoice;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .plantation-invoice-print-portal,
+  .plantation-invoice-print-portal .plantation-invoice-preview-shell,
+  .plantation-invoice-print-portal .plantation-invoice-document {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    scrollbar-width: none !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-header {
+    gap: 16px !important;
+    margin-bottom: 14px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-logo img {
+    width: 96px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-org {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    max-width: 62% !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-org strong {
+    font-size: 11px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-title {
+    font-size: 22px !important;
+    margin: 0 0 12px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-parties {
+    gap: 14px !important;
+    margin-bottom: 14px !important;
+    font-size: 11px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-parties h5 {
+    font-size: 10px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-party-name,
+  .plantation-invoice-print-portal .plantation-invoice-doc-parties .address-line {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-meta-row {
+    grid-template-columns: 68px auto !important;
+    column-gap: 10px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-meta-label,
+  .plantation-invoice-print-portal .plantation-invoice-meta-value {
+    font-size: 11px !important;
+  }
+
+  /*
+   * home.css turns every table into a horizontal scroller below 768px.
+   * A4 print with margins is narrower than that, so the invoice table
+   * must stay a real table or AMOUNT is pushed off the page.
+   */
+  .plantation-invoice-print-portal table,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table,
+  .plantation-invoice-print-portal .plantation-invoice-tax-summary table {
+    display: table !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    table-layout: fixed !important;
+  }
+
+  .plantation-invoice-print-portal thead {
+    display: table-header-group !important;
+  }
+
+  .plantation-invoice-print-portal tbody {
+    display: table-row-group !important;
+  }
+
+  .plantation-invoice-print-portal tfoot {
+    display: table-footer-group !important;
+  }
+
+  .plantation-invoice-print-portal tr {
+    display: table-row !important;
+  }
+
+  .plantation-invoice-print-portal th,
+  .plantation-invoice-print-portal td {
+    display: table-cell !important;
+    min-width: 0 !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table {
+    border-collapse: collapse !important;
+    font-size: 11px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table td {
+    font-size: 11px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 6px !important;
+    vertical-align: top !important;
+    overflow: visible !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-activity { width: 22% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-desc { width: 28% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-plans { width: 9% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-ha { width: 11% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-rate { width: 13% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--pre .col-amount { width: 17% !important; }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-date { width: 13% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-activity { width: 20% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-desc { width: 25% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-ha { width: 12% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-rate { width: 14% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--settle .col-amount { width: 16% !important; }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--statement .col-activity { width: 26% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--statement .col-desc { width: 32% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--statement .col-ha { width: 12% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--statement .col-rate { width: 15% !important; }
+  .plantation-invoice-print-portal .plantation-invoice-doc-table--statement .col-amount { width: 15% !important; }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table .col-activity,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table .col-desc,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table .col-date {
+    text-align: left !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th.col-activity,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th.col-desc,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th.col-date,
+  .plantation-invoice-print-portal .plantation-invoice-doc-table th.col-num {
+    text-align: center !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table td.col-num {
+    text-align: right !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table td div {
+    font-size: 10.5px !important;
+    color: #475569;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-table .activity-name {
+    font-size: 11px !important;
+    color: #1e293b;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-bottom {
+    padding-top: 10px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-bottom-row {
+    gap: 16px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-payment-notice {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+    padding-right: 8px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-summary-box {
+    font-size: 12px !important;
+    padding-left: 8px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-summary-box > div {
+    gap: 12px !important;
+    padding: 2px 0 !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-summary-box .total-line,
+  .plantation-invoice-print-portal .plantation-invoice-doc-summary-box .total-line span:first-child {
+    font-size: 12px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-summary-box .total-line .balance-due-amount {
+    font-size: 13px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-tax-summary h4 {
+    font-size: 12px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-tax-summary table {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 11px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-tax-summary th,
+  .plantation-invoice-print-portal .plantation-invoice-tax-summary td {
+    padding: 5px 8px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-vat-bar {
+    font-size: 11px !important;
+    padding: 5px 8px !important;
+  }
+
+  .plantation-invoice-print-portal .plantation-invoice-doc-footer {
+    margin-top: 12px !important;
+    padding-top: 8px !important;
+    font-size: 11px !important;
   }
 
   .plantation-invoice-doc-main {

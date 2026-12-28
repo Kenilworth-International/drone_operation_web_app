@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
@@ -60,9 +61,9 @@ export default function EstateStatementPrint({ statement, onClose }) {
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="plantation-invoice-print-overlay plantation-invoice-preview-popup"
+      className="plantation-invoice-print-overlay plantation-invoice-preview-popup plantation-invoice-print-portal"
       role="presentation"
       onClick={onClose}
     >
@@ -182,26 +183,33 @@ export default function EstateStatementPrint({ statement, onClose }) {
               </div>
             </div>
 
-            <table className="plantation-invoice-doc-table">
+            <table className="plantation-invoice-doc-table plantation-invoice-doc-table--statement">
+              <colgroup>
+                <col className="col-activity" />
+                <col className="col-desc" />
+                <col className="col-ha" />
+                <col className="col-rate" />
+                <col className="col-amount" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>ACTIVITY</th>
-                  <th>DESCRIPTION</th>
-                  <th>Ha</th>
-                  <th>Rate (per Ha)</th>
-                  <th>AMOUNT</th>
+                  <th className="col-activity">ACTIVITY</th>
+                  <th className="col-desc">DESCRIPTION</th>
+                  <th className="col-num col-ha">Ha</th>
+                  <th className="col-num col-rate">Rate (per Ha)</th>
+                  <th className="col-num col-amount">AMOUNT</th>
                 </tr>
               </thead>
               <tbody>
                 {(statement.line_items || []).map((row, idx) => (
                   <tr key={idx}>
-                    <td>
+                    <td className="col-activity">
                       <div className="activity-name">{row.activity}</div>
                     </td>
-                    <td>{row.description || '—'}</td>
-                    <td>{formatMoney(row.qty)}</td>
-                    <td>{formatMoney(row.rate)}</td>
-                    <td>{formatMoney(row.amount)}</td>
+                    <td className="col-desc">{row.description || '—'}</td>
+                    <td className="col-num col-ha">{formatMoney(row.qty)}</td>
+                    <td className="col-num col-rate">{formatMoney(row.rate)}</td>
+                    <td className="col-num col-amount">{formatMoney(row.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -252,6 +260,7 @@ export default function EstateStatementPrint({ statement, onClose }) {
           </footer>
         </article>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

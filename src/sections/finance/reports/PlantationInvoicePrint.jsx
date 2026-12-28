@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
 import '../../../styles/plantationInvoice.css';
 import { COMPANY } from '../../../config/companyConstants';
@@ -72,9 +73,9 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   const contactPhone =
     COMPANY.emergencyContact || COMPANY.phone || invoice.telephone || '';
 
-  return (
+  return createPortal(
     <div
-      className={`plantation-invoice-print-overlay${isPreview ? ' plantation-invoice-preview-popup' : ''}`}
+      className={`plantation-invoice-print-overlay plantation-invoice-print-portal${isPreview ? ' plantation-invoice-preview-popup' : ''}`}
       role="presentation"
       onClick={isPreview ? onClose : undefined}
     >
@@ -179,16 +180,25 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
           </div>
         </div>
 
-        <table className="plantation-invoice-doc-table">
+        <table className={`plantation-invoice-doc-table ${showPlansCol ? 'plantation-invoice-doc-table--pre' : 'plantation-invoice-doc-table--settle'}`}>
+          <colgroup>
+            {!showPlansCol ? <col className="col-date" /> : null}
+            <col className="col-activity" />
+            <col className="col-desc" />
+            {showPlansCol ? <col className="col-plans" /> : null}
+            <col className="col-ha" />
+            <col className="col-rate" />
+            <col className="col-amount" />
+          </colgroup>
           <thead>
             <tr>
-              {!showPlansCol ? <th>DATE</th> : null}
-              <th>ACTIVITY</th>
-              <th>DESCRIPTION</th>
-              {showPlansCol ? <th>PLANS</th> : null}
-              <th>Ha</th>
-              <th>RATE</th>
-              <th>AMOUNT</th>
+              {!showPlansCol ? <th className="col-date">DATE</th> : null}
+              <th className="col-activity">ACTIVITY</th>
+              <th className="col-desc">DESCRIPTION</th>
+              {showPlansCol ? <th className="col-num col-plans">PLANS</th> : null}
+              <th className="col-num col-ha">Ha</th>
+              <th className="col-num col-rate">RATE</th>
+              <th className="col-num col-amount">AMOUNT</th>
             </tr>
           </thead>
           <tbody>
@@ -197,18 +207,18 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
               return (
                 <tr key={idx}>
                   {!showPlansCol ? (
-                    <td>
+                    <td className="col-date">
                       {formatDisplayDate(row.date || invoice.invoice_date)}
                     </td>
                   ) : null}
-                  <td>
+                  <td className="col-activity">
                     <div className="activity-name">{row.activity}</div>
                   </td>
-                  <td>
+                  <td className="col-desc">
                     <div style={{ fontSize: 12, color: '#64748b' }}>{row.description}</div>
                   </td>
                   {showPlansCol ? (
-                    <td>
+                    <td className="col-num col-plans">
                       {isFuel || !isBillableServiceLine(row)
                         ? '—'
                         : row.plan_count != null
@@ -216,22 +226,22 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                           : '—'}
                     </td>
                   ) : null}
-                  <td>{formatMoney(row.qty)}</td>
-                  <td>{formatMoney(row.rate)}</td>
-                  <td>{formatMoney(row.amount)}</td>
+                  <td className="col-num col-ha">{formatMoney(row.qty)}</td>
+                  <td className="col-num col-rate">{formatMoney(row.rate)}</td>
+                  <td className="col-num col-amount">{formatMoney(row.amount)}</td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
             <tr>
-              {!showPlansCol ? <td /> : null}
-              <td>Total</td>
-              <td />
-              {showPlansCol ? <td>{sumInvoiceLinePlans(invoice.line_items)}</td> : null}
-              <td>{formatMoney(sumInvoiceLineHa(invoice.line_items))}</td>
-              <td />
-              <td>{formatMoney(invoice.subtotal)}</td>
+              {!showPlansCol ? <td className="col-date" /> : null}
+              <td className="col-activity">Total</td>
+              <td className="col-desc" />
+              {showPlansCol ? <td className="col-num col-plans">{sumInvoiceLinePlans(invoice.line_items)}</td> : null}
+              <td className="col-num col-ha">{formatMoney(sumInvoiceLineHa(invoice.line_items))}</td>
+              <td className="col-num col-rate" />
+              <td className="col-num col-amount">{formatMoney(invoice.subtotal)}</td>
             </tr>
           </tfoot>
         </table>
@@ -369,6 +379,7 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
         </footer>
         </article>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
