@@ -58,6 +58,11 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   const shipToLines = invoice.ship_to_lines?.length
     ? invoice.ship_to_lines
     : formatAddressLines(invoice.ship_to_address);
+  const purchaserAddress = billToLines.length ? billToLines : shipToLines;
+  // Some customers keep their TIN / VAT number inside the address; show it above the name.
+  const purchaserTax = purchaserAddress.find((l) => /^(S?VAT|TIN)\b.*\d{6}/i.test(String(l).trim()));
+  const purchaserLines = purchaserAddress.filter((l) => l !== purchaserTax);
+  const isCreditNote = String(invoice.invoice_type || '') === 'credit_note';
   // Estate-based invoices are addressed to the estate, plantation shown underneath.
   const partyName = invoice.bill_to_name || invoice.plantation_name || '';
   const partySubLine = invoice.bill_to_name && invoice.plantation_name ? invoice.plantation_name : '';
@@ -131,7 +136,7 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
           </div>
         </header>
 
-        <h1 className="plantation-invoice-doc-title">
+        <h1 className="plantation-invoice-doc-title plantation-invoice-doc-title--centered">
           {String(invoice.invoice_type || '') === 'pre'
             ? 'Tax Invoice'
             : String(invoice.invoice_type || '') === 'credit_note'
@@ -141,42 +146,38 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
                 : 'Settlement Invoice'}
         </h1>
 
-        <div className="plantation-invoice-doc-parties">
+        <div className="plantation-invoice-doc-parties plantation-invoice-doc-parties--supplier">
+          <div className="plantation-invoice-doc-ref">
+            <span>{isCreditNote ? 'Date of Credit Note:' : 'Date of Invoice:'}</span>
+            <span>{formatDisplayDate(invoice.invoice_date)}</span>
+          </div>
+          <div className="plantation-invoice-doc-ref">
+            <span>{isCreditNote ? 'CREDIT NOTE NO:' : 'INVOICE NO:'}</span>
+            <span>{invoice.invoice_no}</span>
+          </div>
           <div>
-            <h5>Bill To</h5>
-            {partyName ? <span className="plantation-invoice-party-name">{partyName}</span> : null}
-            {partySubLine ? <span className="address-line plantation-invoice-party-sub">{partySubLine}</span> : null}
-            {billToLines.map((line, idx) => (
-              <span key={`bill-${idx}-${line}`} className="address-line">
+            <h5>Supplier</h5>
+            {tinNo ? <span className="address-line">TIN: {tinNo}</span> : null}
+            {invoice.org_name ? (
+              <span className="plantation-invoice-party-name">{invoice.org_name}</span>
+            ) : null}
+            {orgLines.map((line, idx) => (
+              <span key={`supplier-${idx}-${line}`} className="address-line">
                 {line}
               </span>
             ))}
+            {contactPhone ? <span className="address-line">{contactPhone}</span> : null}
           </div>
           <div>
-            <h5>Ship To</h5>
+            <h5>Purchaser</h5>
+            {purchaserTax ? <span className="address-line">{purchaserTax}</span> : null}
             {partyName ? <span className="plantation-invoice-party-name">{partyName}</span> : null}
             {partySubLine ? <span className="address-line plantation-invoice-party-sub">{partySubLine}</span> : null}
-            {shipToLines.map((line, idx) => (
-              <span key={`ship-${idx}-${line}`} className="address-line">
+            {purchaserLines.map((line, idx) => (
+              <span key={`purchaser-${idx}-${line}`} className="address-line">
                 {line}
               </span>
             ))}
-          </div>
-          <div className="plantation-invoice-doc-meta">
-            <div className="plantation-invoice-meta-row">
-              <span className="plantation-invoice-meta-label">
-                {String(invoice.invoice_type) === 'credit_note' ? 'CREDIT NOTE' : 'INVOICE'}
-              </span>
-              <span className="plantation-invoice-meta-value">{invoice.invoice_no}</span>
-            </div>
-            <div className="plantation-invoice-meta-row">
-              <span className="plantation-invoice-meta-label">DATE</span>
-              <span className="plantation-invoice-meta-value">{formatDisplayDate(invoice.invoice_date)}</span>
-            </div>
-            <div className="plantation-invoice-meta-row">
-              <span className="plantation-invoice-meta-label">DUE DATE</span>
-              <span className="plantation-invoice-meta-value">{formatDisplayDate(invoice.due_date)}</span>
-            </div>
           </div>
         </div>
 

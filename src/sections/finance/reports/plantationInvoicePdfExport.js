@@ -129,6 +129,41 @@ function drawRightOrgBlock(doc, { title, detailLines }, rightX, startY) {
 }
 
 /**
+ * One Supplier / Purchaser column: underlined heading, bold name, detail lines.
+ * @returns {number} y after the last line
+ */
+function drawPartyColumn(doc, { heading, taxLine, name, subLine, lines }, x, startY, width) {
+  let yy = startY;
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bolditalic');
+  doc.text(heading, x, yy);
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.25);
+  doc.line(x, yy + 0.8, x + doc.getTextWidth(heading), yy + 0.8);
+  yy += 5;
+
+  const write = (text) => {
+    const value = String(text ?? '').trim();
+    if (!value) return;
+    doc.splitTextToSize(value, width).forEach((part) => {
+      doc.text(part, x, yy);
+      yy += 4.5;
+    });
+  };
+
+  doc.setFont('helvetica', 'normal');
+  write(taxLine);
+  doc.setFont('helvetica', 'bold');
+  write(name);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  write(subLine);
+  doc.setFontSize(9);
+  (lines || []).forEach(write);
+  return yy;
+}
+
+/**
  * Build and download plantation tax invoice as A4 PDF.
  * @param {object} invoice
  */
@@ -168,79 +203,86 @@ export function downloadPlantationInvoicePdf(invoice) {
     y + 4
   );
 
-  y = Math.max(y + 32, orgY + 4);
+  y = Math.max(y + 36, orgY + 5);
+  const isCreditNoteHeader = String(invoice.invoice_type || '') === 'credit_note';
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
+  doc.setFontSize(18);
   doc.setTextColor(15, 76, 117);
   const docTitle =
     String(invoice.invoice_type || '') === 'pre'
-      ? 'Tax Invoice'
-      : String(invoice.invoice_type || '') === 'credit_note'
-        ? 'Credit Note'
-        : 'Settlement Invoice';
-  doc.text(docTitle, margin, y);
+      ? 'TAX INVOICE'
+      : isCreditNoteHeader
+        ? 'CREDIT NOTE'
+        : 'SETTLEMENT INVOICE';
+  doc.text(docTitle, pageWidth / 2, y, { align: 'center' });
   doc.setTextColor(0, 0, 0);
   y += 10;
 
-  const partiesY = y;
-  const billColX = margin;
-  const shipColX = margin + 58;
-  const metaLabelX = pageWidth - margin - 52;
-  const metaValueX = pageWidth - margin;
+  const supplierX = margin;
+  const purchaserX = margin + tableWidth / 2 + 8;
+  const supplierWidth = purchaserX - supplierX - 10;
+  const purchaserWidth = pageWidth - margin - purchaserX;
 
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('Bill To', billColX, partiesY);
-  doc.text('Ship To', shipColX, partiesY);
-
-  const metaRows = [
-    [
-      String(invoice.invoice_type) === 'credit_note' ? 'CREDIT NOTE' : 'INVOICE',
-      String(invoice.invoice_no || ''),
-    ],
-    ['DATE', formatDisplayDate(invoice.invoice_date)],
-    ['DUE DATE', formatDisplayDate(invoice.due_date)],
-  ];
-  metaRows.forEach(([label], idx) => {
-    doc.text(label, metaLabelX, partiesY + idx * 5);
-  });
-
+  // Date on the left, document number on the right.
   doc.setFont('helvetica', 'normal');
-  let rowY = partiesY + 5;
-  // Estate-based invoices are addressed to the estate, with the plantation as a sub-line.
-  const partyName = invoice.bill_to_name || invoice.plantation_name;
-  if (partyName) {
-    doc.setFont('helvetica', 'bold');
-    doc.text(String(partyName), billColX, rowY);
-    doc.text(String(partyName), shipColX, rowY);
-    doc.setFont('helvetica', 'normal');
-    rowY += 4;
-  }
-  if (invoice.bill_to_name && invoice.plantation_name) {
-    doc.setFontSize(8);
-    doc.text(String(invoice.plantation_name), billColX, rowY);
-    doc.text(String(invoice.plantation_name), shipColX, rowY);
-    doc.setFontSize(9);
-    rowY += 4;
-  }
-  const billLines = invoice.bill_to_lines?.length
+  doc.setFontSize(9);
+  const dateLabel = isCreditNoteHeader ? 'Date of Credit Note:' : 'Date of Invoice:';
+  const numberLabel = isCreditNoteHeader ? 'CREDIT NOTE NO:' : 'INVOICE NO:';
+  doc.text(dateLabel, supplierX, y);
+  // mysql returns DATE columns as JS Date objects on the server.
+  const rawDate = invoice.invoice_date;
+  const headerDate =
+    rawDate instanceof Date && !Number.isNaN(rawDate.getTime())
+      ? [rawDate.getMonth() + 1, rawDate.getDate(), rawDate.getFullYear()]
+          .map((n) => String(n).padStart(2, '0'))
+          .join('/')
+      : formatDisplayDate(rawDate);
+  doc.text(headerDate, supplierX + doc.getTextWidth(dateLabel) + 4, y);
+  doc.text(numberLabel, purchaserX, y);
+  doc.text(String(invoice.invoice_no || ''), purchaserX + doc.getTextWidth(numberLabel) + 4, y);
+
+  const partiesY = y + 9;
+  const supplierEndY = drawPartyColumn(
+    doc,
+    {
+      heading: 'Supplier',
+      taxLine: tinNo ? `TIN: ${tinNo}` : '',
+      name: orgName,
+      lines: [...orgAddr, contactPhone],
+    },
+    supplierX,
+    partiesY,
+    supplierWidth
+  );
+
+  let purchaserLines = invoice.bill_to_lines?.length
     ? invoice.bill_to_lines
     : addressLines(invoice.bill_to_address);
-  const shipLines = invoice.ship_to_lines?.length
-    ? invoice.ship_to_lines
-    : addressLines(invoice.ship_to_address);
-  const maxAddr = Math.max(billLines.length, shipLines.length);
-  for (let i = 0; i < maxAddr; i += 1) {
-    if (billLines[i]) doc.text(billLines[i], billColX, rowY);
-    if (shipLines[i]) doc.text(shipLines[i], shipColX, rowY);
-    rowY += 4;
+  if (!purchaserLines.length) {
+    purchaserLines = invoice.ship_to_lines?.length
+      ? invoice.ship_to_lines
+      : addressLines(invoice.ship_to_address);
   }
+  // Some customers keep their TIN / VAT number inside the address; show it above the name.
+  const purchaserTax = purchaserLines.find((l) => /^(S?VAT|TIN)\b.*\d{6}/i.test(String(l).trim()));
+  // Estate-based invoices are addressed to the estate, with the plantation as a sub-line.
+  const purchaserEndY = drawPartyColumn(
+    doc,
+    {
+      heading: 'Purchaser',
+      taxLine: purchaserTax,
+      name: invoice.bill_to_name || invoice.plantation_name,
+      subLine: invoice.bill_to_name && invoice.plantation_name ? invoice.plantation_name : '',
+      lines: purchaserLines.filter((l) => l !== purchaserTax),
+    },
+    purchaserX,
+    partiesY,
+    purchaserWidth
+  );
+  doc.setFont('helvetica', 'normal');
+  doc.setLineWidth(0.2);
 
-  metaRows.forEach(([, value], idx) => {
-    doc.text(value, metaValueX, partiesY + idx * 5, { align: 'right' });
-  });
-
-  y = Math.max(rowY, partiesY + metaRows.length * 5) + 6;
+  y = Math.max(supplierEndY, purchaserEndY) + 5;
 
   const showPlansCol = String(invoice.invoice_type || '') === 'pre';
   const showDateCol = !showPlansCol;

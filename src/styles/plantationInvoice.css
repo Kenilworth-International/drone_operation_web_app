@@ -847,6 +847,46 @@
   line-height: 1.45;
 }
 
+/* Invoice / credit note header: centered title, date + number row, Supplier | Purchaser. */
+.plantation-invoice-doc-title--centered {
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 26px;
+}
+
+.plantation-invoice-doc-parties--supplier {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  column-gap: 32px;
+  row-gap: 18px;
+  overflow-wrap: anywhere;
+}
+
+.plantation-invoice-doc-parties--supplier h5 {
+  font-size: 13px;
+  font-weight: 700;
+  font-style: italic;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #1e293b;
+}
+
+.plantation-invoice-doc-parties--supplier .plantation-invoice-party-name {
+  margin-bottom: 0;
+}
+
+.plantation-invoice-doc-parties--supplier .plantation-invoice-party-sub {
+  margin-top: 0;
+}
+
+.plantation-invoice-doc-ref {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 .plantation-invoice-doc-meta {
   margin-left: auto;
   width: max-content;
