@@ -8,6 +8,7 @@ import {
 } from '../../../api/services NodeJs/plantationInvoiceApi';
 import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/plantationDashboardApi';
 import PlantationInvoicePrint from './PlantationInvoicePrint';
+import useInvoiceAddressChoice from './useInvoiceAddressChoice';
 import { PaymentDrawer } from './PlantationInvoiceHistory';
 import PlantationLedger from './PlantationLedger';
 import PreviousCreditNotesModal from './PreviousCreditNotesModal';
@@ -224,6 +225,7 @@ export default function PlantationInvoicePayments() {
   const [showPreviousCn, setShowPreviousCn] = useState(false);
   const [showPrevSettle, setShowPrevSettle] = useState(false);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
+  const { chooseAddress, addressChoiceModal } = useInvoiceAddressChoice();
 
   const listQuery = useListPlantationInvoicesQuery(
     { months: rangeMonths, plantation_id: plantationFilter || undefined, limit: 3000 },
@@ -347,7 +349,8 @@ export default function PlantationInvoicePayments() {
 
   const openInvoice = async (id) => {
     try {
-      setPreviewInvoice(await loadInvoice(id).unwrap());
+      const full = await chooseAddress(await loadInvoice(id).unwrap());
+      if (full) setPreviewInvoice(full);
     } catch {
       toast.error('Could not load document');
     }
@@ -355,8 +358,8 @@ export default function PlantationInvoicePayments() {
 
   const downloadPdf = async (id) => {
     try {
-      const full = await loadInvoice(id).unwrap();
-      downloadPlantationInvoicePdf(full);
+      const full = await chooseAddress(await loadInvoice(id).unwrap());
+      if (full) downloadPlantationInvoicePdf(full);
     } catch {
       toast.error('Could not create PDF');
     }
@@ -633,6 +636,7 @@ export default function PlantationInvoicePayments() {
           onClose={() => setPreviewInvoice(null)}
         />
       ) : null}
+      {addressChoiceModal}
     </div>
   );
 }

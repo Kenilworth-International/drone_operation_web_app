@@ -6,6 +6,7 @@ import {
   sumInvoiceLineHa,
   sumInvoiceLinePlans,
 } from './plantationInvoiceFuelSurcharge';
+import { invoicePurchaserDetails } from './invoicePurchaser';
 
 function invoiceContactPhone(source) {
   return (
@@ -255,16 +256,7 @@ export function downloadPlantationInvoicePdf(invoice) {
     supplierWidth
   );
 
-  let purchaserLines = invoice.bill_to_lines?.length
-    ? invoice.bill_to_lines
-    : addressLines(invoice.bill_to_address);
-  if (!purchaserLines.length) {
-    purchaserLines = invoice.ship_to_lines?.length
-      ? invoice.ship_to_lines
-      : addressLines(invoice.ship_to_address);
-  }
-  // Some customers keep their TIN / VAT number inside the address; show it above the name.
-  const purchaserTax = purchaserLines.find((l) => /^(S?VAT|TIN)\b.*\d{6}/i.test(String(l).trim()));
+  const { taxLine: purchaserTax, lines: purchaserLines } = invoicePurchaserDetails(invoice);
   // Estate-based invoices are addressed to the estate, with the plantation as a sub-line.
   const purchaserEndY = drawPartyColumn(
     doc,
@@ -273,7 +265,7 @@ export function downloadPlantationInvoicePdf(invoice) {
       taxLine: purchaserTax,
       name: invoice.bill_to_name || invoice.plantation_name,
       subLine: invoice.bill_to_name && invoice.plantation_name ? invoice.plantation_name : '',
-      lines: purchaserLines.filter((l) => l !== purchaserTax),
+      lines: purchaserLines,
     },
     purchaserX,
     partiesY,

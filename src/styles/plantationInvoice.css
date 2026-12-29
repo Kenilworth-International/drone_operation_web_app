@@ -887,6 +887,69 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Purchaser address choice shown before opening an existing invoice. */
+.plantation-invoice-modal.invoice-address-modal {
+  max-width: min(680px, 96vw);
+  color: #1e293b;
+}
+
+.invoice-address-sub,
+.invoice-address-note {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.invoice-address-note {
+  margin: 14px 0 0;
+}
+
+.invoice-address-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 560px) {
+  .invoice-address-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.invoice-address-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.invoice-address-option h4 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f4c75;
+}
+
+.invoice-address-option small {
+  color: #64748b;
+}
+
+.invoice-address-option-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin: 10px 0 14px;
+}
+
+.invoice-address-option .plantation-invoice-btn {
+  margin: 0;
+  text-align: center;
+}
+
 .plantation-invoice-doc-meta {
   margin-left: auto;
   width: max-content;

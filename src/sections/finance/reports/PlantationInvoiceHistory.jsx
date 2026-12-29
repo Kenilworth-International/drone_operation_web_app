@@ -25,6 +25,7 @@ import { useLazyGetPlantationsListQuery } from '../../../api/services NodeJs/pla
 import { useGetPaymentMethodsQuery } from '../../../api/services NodeJs/paymentMethodsApi';
 import '../../../styles/plantationInvoice.css';
 import '../../../styles/invoiceFlows.css';
+import useInvoiceAddressChoice from './useInvoiceAddressChoice';
 
 const formatMoney = (n) =>
   Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -809,6 +810,7 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
   const [search, setSearch] = useState('');
   const [voidTarget, setVoidTarget] = useState(null);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
+  const { chooseAddress, addressChoiceModal } = useInvoiceAddressChoice();
   const [voidInvoice, { isLoading: voidingInvoice }] = useVoidPlantationInvoiceMutation();
 
   const yearOptions = useMemo(() => buildYearOptions(8), []);
@@ -860,8 +862,8 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
 
   const openInvoice = async (id) => {
     try {
-      const full = await loadInvoice(id).unwrap();
-      onInvoicePreview?.(full);
+      const full = await chooseAddress(await loadInvoice(id).unwrap());
+      if (full) onInvoicePreview?.(full);
     } catch {
       toast.error('Could not load invoice');
     }
@@ -1171,6 +1173,7 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
         onCancel={() => setVoidTarget(null)}
         onConfirm={(reason) => void confirmVoidInvoice(reason)}
       />
+      {addressChoiceModal}
     </div>
   );
 }

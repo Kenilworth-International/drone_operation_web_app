@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import '../../../styles/plantationInvoice.css';
 import { COMPANY } from '../../../config/companyConstants';
 import { downloadPlantationInvoicePdf } from './plantationInvoicePdfExport';
+import { invoicePurchaserDetails } from './invoicePurchaser';
 import {
   isBillableServiceLine,
   sumInvoiceLineHa,
@@ -52,16 +53,7 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   if (!invoice) return null;
 
   const logoSrc = `${process.env.PUBLIC_URL || ''}${invoice.logo_path || '/assets/images/kenilowrthlogoDark.png'}`;
-  const billToLines = invoice.bill_to_lines?.length
-    ? invoice.bill_to_lines
-    : formatAddressLines(invoice.bill_to_address);
-  const shipToLines = invoice.ship_to_lines?.length
-    ? invoice.ship_to_lines
-    : formatAddressLines(invoice.ship_to_address);
-  const purchaserAddress = billToLines.length ? billToLines : shipToLines;
-  // Some customers keep their TIN / VAT number inside the address; show it above the name.
-  const purchaserTax = purchaserAddress.find((l) => /^(S?VAT|TIN)\b.*\d{6}/i.test(String(l).trim()));
-  const purchaserLines = purchaserAddress.filter((l) => l !== purchaserTax);
+  const { taxLine: purchaserTax, lines: purchaserLines } = invoicePurchaserDetails(invoice);
   const isCreditNote = String(invoice.invoice_type || '') === 'credit_note';
   // Estate-based invoices are addressed to the estate, plantation shown underneath.
   const partyName = invoice.bill_to_name || invoice.plantation_name || '';

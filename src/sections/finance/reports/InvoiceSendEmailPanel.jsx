@@ -7,9 +7,11 @@ import {
 } from '../../../api/services NodeJs/plantationDashboardApi';
 import {
   useListPlantationInvoicesQuery,
+  useLazyGetPlantationInvoiceByIdQuery,
   useGetPlantationInvoiceEmailRecipientsMutation,
   useSendPairedPlantationInvoiceEmailMutation,
 } from '../../../api/services NodeJs/plantationInvoiceApi';
+import useInvoiceAddressChoice from './useInvoiceAddressChoice';
 
 const extractListData = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -41,6 +43,17 @@ const TYPE_LABEL = {
 export default function InvoiceSendEmailPanel({ onInvoicePreview }) {
   const [triggerPlantationsList] = useLazyGetPlantationsListQuery();
   const [fetchRecipients] = useGetPlantationInvoiceEmailRecipientsMutation();
+  const [loadInvoice] = useLazyGetPlantationInvoiceByIdQuery();
+  const { chooseAddress, addressChoiceModal } = useInvoiceAddressChoice();
+  // List rows lack supplier and tax details, so preview the full document.
+  const openPreview = async (inv) => {
+    try {
+      const full = await chooseAddress((await loadInvoice(inv.id).unwrap()) || inv);
+      if (full) onInvoicePreview?.(full);
+    } catch {
+      toast.error('Could not load document');
+    }
+  };
   const [sendPaired, { isLoading: sending }] = useSendPairedPlantationInvoiceEmailMutation();
 
   const [plantations, setPlantations] = useState([]);
@@ -269,7 +282,7 @@ export default function InvoiceSendEmailPanel({ onInvoicePreview }) {
                     <button
                       type="button"
                       className="plantation-invoice-btn plantation-invoice-btn-link"
-                      onClick={() => onInvoicePreview?.(inv)}
+                      onClick={() => openPreview(inv)}
                     >
                       Preview
                     </button>
@@ -318,7 +331,7 @@ export default function InvoiceSendEmailPanel({ onInvoicePreview }) {
                     <button
                       type="button"
                       className="plantation-invoice-btn plantation-invoice-btn-link"
-                      onClick={() => onInvoicePreview?.(inv)}
+                      onClick={() => openPreview(inv)}
                     >
                       Preview
                     </button>
@@ -389,6 +402,7 @@ export default function InvoiceSendEmailPanel({ onInvoicePreview }) {
           </div>
         </div>
       )}
+      {addressChoiceModal}
     </div>
   );
 }
