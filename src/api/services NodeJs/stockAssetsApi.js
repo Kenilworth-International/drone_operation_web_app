@@ -1,6 +1,28 @@
 import { baseApi } from '../baseApi';
 import { nodeBackendBaseQuery, getNodeBackendUrl, getToken } from './nodeBackendConfig';
 
+async function postCatalogPayload(path, data) {
+  const isFormData = data instanceof FormData;
+  const headers = {};
+  const token = getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const response = await fetch(`${getNodeBackendUrl()}${path}`, {
+    method: 'POST',
+    headers,
+    body: isFormData ? data : JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    return { error: { status: response.status, data: result } };
+  }
+  return { data: result };
+}
+
 export const stockAssetsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // =====================================================
@@ -141,36 +163,14 @@ export const stockAssetsApi = baseApi.injectEndpoints({
     }),
 
     createMainCategory: builder.mutation({
-      queryFn: async (data) => {
-        const result = await nodeBackendBaseQuery(
-          {
-            url: '/api/stock-assets/main-categories/create',
-            method: 'POST',
-            body: data,
-          },
-          {},
-          {}
-        );
-        return result;
-      },
+      queryFn: async (data) => postCatalogPayload('/api/stock-assets/main-categories/create', data),
       invalidatesTags: ['MainCategories'],
     }),
 
     updateMainCategory: builder.mutation({
-      queryFn: async (data) => {
-        const result = await nodeBackendBaseQuery(
-          {
-            url: '/api/stock-assets/main-categories/update',
-            method: 'POST',
-            body: data,
-          },
-          {},
-          {}
-        );
-        return result;
-      },
+      queryFn: async (data) => postCatalogPayload('/api/stock-assets/main-categories/update', data),
       invalidatesTags: (result, error, data) => [
-        { type: 'MainCategories', id: data?.id },
+        { type: 'MainCategories', id: data instanceof FormData ? data.get('id') : data?.id },
         'MainCategories'
       ],
     }),
@@ -542,36 +542,14 @@ export const stockAssetsApi = baseApi.injectEndpoints({
     }),
 
     createInventoryItem: builder.mutation({
-      queryFn: async (data) => {
-        const result = await nodeBackendBaseQuery(
-          {
-            url: '/api/stock-assets/inventory-items/create',
-            method: 'POST',
-            body: data,
-          },
-          {},
-          {}
-        );
-        return result;
-      },
+      queryFn: async (data) => postCatalogPayload('/api/stock-assets/inventory-items/create', data),
       invalidatesTags: ['InventoryItems'],
     }),
 
     updateInventoryItem: builder.mutation({
-      queryFn: async (data) => {
-        const result = await nodeBackendBaseQuery(
-          {
-            url: '/api/stock-assets/inventory-items/update',
-            method: 'POST',
-            body: data,
-          },
-          {},
-          {}
-        );
-        return result;
-      },
+      queryFn: async (data) => postCatalogPayload('/api/stock-assets/inventory-items/update', data),
       invalidatesTags: (result, error, data) => [
-        { type: 'InventoryItems', id: data?.id },
+        { type: 'InventoryItems', id: data instanceof FormData ? data.get('id') : data?.id },
         'InventoryItems'
       ],
     }),

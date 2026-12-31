@@ -23,6 +23,9 @@ const INNER_TABS = [
   { key: 'items', label: 'Registered Item List' },
 ];
 
+const isStockCategory = (value) => value === 's' || value === 'stock_item';
+const isAssetCategory = (value) => value === 'a' || value === 'i' || value === 'inventory_item';
+
 const InventoryItemsRegistration = ({ embedded = false }) => {
   const userData = JSON.parse(localStorage.getItem('userData')) || {};
   const [activeTab, setActiveTab] = useState('registration');
@@ -42,6 +45,9 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showSubCategoryImageModal, setShowSubCategoryImageModal] = useState(false);
   const [selectedSubCategoryImage, setSelectedSubCategoryImage] = useState(null);
+  const [catalogImageTitle, setCatalogImageTitle] = useState('Sub Category Image');
+  const [selectedMainCategoryImage, setSelectedMainCategoryImage] = useState(null);
+  const [selectedSubSubCategoryImage, setSelectedSubSubCategoryImage] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
@@ -51,6 +57,8 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
     category_code: '',
     category_name: '',
     description: '',
+    image: null,
+    imagePreview: null,
     status: 'active',
   });
 
@@ -80,6 +88,9 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
   const [itemForm, setItemForm] = useState({
     item_code: '',
     item_name: '',
+    material_no: '',
+    image: null,
+    imagePreview: null,
     main_category_id: '',
     sub_category_id: '',
     sub_sub_category_id: '',
@@ -117,7 +128,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
     filterSubCategory ? { sub_category_id: filterSubCategory } : {},
     { skip: !filterSubCategory }
   );
-  const { data: itemsResponse, isLoading, error, refetch: refetchItems } = useGetInventoryItemsQuery({});
+  const { data: itemsResponse, isLoading, error, refetch: refetchItems } = useGetInventoryItemsQuery({ limit: 2000 });
   
   // Get last category codes
   const { data: lastMainCategoryCodeResponse, refetch: refetchLastMainCode, isLoading: isLoadingLastMainCode, isFetching: isFetchingLastMainCode } = useGetLastMainCategoryCodeQuery(undefined, { skip: false });
@@ -172,7 +183,9 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
 
     // Apply Item Category filter
     if (filterItemCategory) {
-      filtered = filtered.filter((item) => item.item_category === filterItemCategory);
+      filtered = filtered.filter((item) => (
+        filterItemCategory === 's' ? isStockCategory(item.item_category) : isAssetCategory(item.item_category)
+      ));
     }
 
     // Apply search term filter
@@ -180,6 +193,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
       filtered = filtered.filter((item) =>
         item.item_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.item_code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.material_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.main_category_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.sub_category_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.sub_sub_category_name?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -454,10 +468,25 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
       }
       
       // Code is auto-generated and read-only, so use it directly
-      const result = await createMainCategory({
-        ...mainCategoryForm,
-        created_by: userData.id || null,
-      }).unwrap();
+      let payload;
+      if (mainCategoryForm.image) {
+        payload = new FormData();
+        payload.append('category_code', mainCategoryForm.category_code);
+        payload.append('category_name', mainCategoryForm.category_name);
+        payload.append('description', mainCategoryForm.description || '');
+        payload.append('status', mainCategoryForm.status);
+        payload.append('created_by', userData.id || '');
+        payload.append('image', mainCategoryForm.image);
+      } else {
+        payload = {
+          category_code: mainCategoryForm.category_code,
+          category_name: mainCategoryForm.category_name,
+          description: mainCategoryForm.description,
+          status: mainCategoryForm.status,
+          created_by: userData.id || null,
+        };
+      }
+      const result = await createMainCategory(payload).unwrap();
       if (result.status) {
         setMessage('Main Category created successfully');
         setMessageType('success');
@@ -466,6 +495,8 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
           category_code: '',
           category_name: '',
           description: '',
+          image: null,
+          imagePreview: null,
           status: 'active',
         });
         refetchMainCategories();
@@ -595,8 +626,9 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
       return;
     }
     try {
-      const result = await createInventoryItem({
-        ...itemForm,
+      const { image, imagePreview, ...itemFields } = itemForm;
+      const itemPayload = {
+        ...itemFields,
         sub_sub_category_id: itemForm.sub_sub_category_id || null,
         minimum_floor_stock: itemForm.minimum_floor_stock === '' ? 0 : itemForm.minimum_floor_stock,
         maximum_floor_stock: itemForm.maximum_floor_stock === '' ? 0 : itemForm.maximum_floor_stock,
@@ -604,13 +636,25 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
         maximum_order_qty: itemForm.maximum_order_qty === '' ? 0 : itemForm.maximum_order_qty,
         current_stock: itemForm.current_stock === '' ? 0 : itemForm.current_stock,
         created_by: userData.id || null,
-      }).unwrap();
+      };
+      let payload = itemPayload;
+      if (image) {
+        payload = new FormData();
+        Object.entries(itemPayload).forEach(([key, value]) => {
+          payload.append(key, value == null ? '' : String(value));
+        });
+        payload.append('image', image);
+      }
+      const result = await createInventoryItem(payload).unwrap();
       if (result.status) {
         setMessage('Inventory Item created successfully');
         setMessageType('success');
         setItemForm({
           item_code: '',
           item_name: '',
+          material_no: '',
+          image: null,
+          imagePreview: null,
           main_category_id: '',
           sub_category_id: '',
           sub_sub_category_id: '',
@@ -644,9 +688,10 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
   const handleUpdateItem = async (e) => {
     e.preventDefault();
     try {
-      const result = await updateInventoryItem({
+      const { image, imagePreview, ...itemFields } = itemForm;
+      const itemPayload = {
         id: selectedItem.id,
-        ...itemForm,
+        ...itemFields,
         sub_sub_category_id: itemForm.sub_sub_category_id || null,
         minimum_floor_stock: itemForm.minimum_floor_stock === '' ? 0 : itemForm.minimum_floor_stock,
         maximum_floor_stock: itemForm.maximum_floor_stock === '' ? 0 : itemForm.maximum_floor_stock,
@@ -654,7 +699,16 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
         maximum_order_qty: itemForm.maximum_order_qty === '' ? 0 : itemForm.maximum_order_qty,
         current_stock: itemForm.current_stock === '' ? 0 : itemForm.current_stock,
         updated_by: userData.id || null,
-      }).unwrap();
+      };
+      let payload = itemPayload;
+      if (image) {
+        payload = new FormData();
+        Object.entries(itemPayload).forEach(([key, value]) => {
+          payload.append(key, value == null ? '' : String(value));
+        });
+        payload.append('image', image);
+      }
+      const result = await updateInventoryItem(payload).unwrap();
       if (result.status) {
         setMessage('Inventory Item updated successfully');
         setMessageType('success');
@@ -681,6 +735,9 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
     setItemForm({
       item_code: item.item_code || '',
       item_name: item.item_name || '',
+      material_no: item.material_no || '',
+      image: null,
+      imagePreview: item.image_url || null,
       main_category_id: item.main_category_id || '',
       sub_category_id: item.sub_category_id || '',
       sub_sub_category_id: item.sub_sub_category_id || '',
@@ -690,13 +747,19 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
       maximum_floor_stock: item.maximum_floor_stock === 0 || item.maximum_floor_stock === null ? '' : item.maximum_floor_stock,
       minimum_order_qty: item.minimum_order_qty === 0 || item.minimum_order_qty === null ? '' : item.minimum_order_qty,
       maximum_order_qty: item.maximum_order_qty === 0 || item.maximum_order_qty === null ? '' : item.maximum_order_qty,
-      item_category: item.item_category || 's',
+      item_category: isAssetCategory(item.item_category) ? 'i' : 's',
       current_stock: item.current_stock === 0 || item.current_stock === null ? '' : item.current_stock,
       status: item.status || 'active',
     });
     setSelectedMainCategory(item.main_category_id || '');
     setSelectedSubCategory(item.sub_category_id || '');
     setSelectedSubSubCategory(item.sub_sub_category_id || '');
+    const selectedMain = mainCategories.find((cat) => cat.id === parseInt(item.main_category_id, 10));
+    setSelectedMainCategoryImage(selectedMain?.image_url || null);
+    const selectedSub = subCategories.find((sub) => sub.id === parseInt(item.sub_category_id, 10));
+    setSelectedSubCategoryImage(selectedSub?.image_url || null);
+    const selectedSubSub = subSubCategories.find((ssc) => ssc.id === parseInt(item.sub_sub_category_id, 10));
+    setSelectedSubSubCategoryImage(selectedSubSub?.image_url || null);
     setShowEditModal(true);
   };
 
@@ -747,8 +810,11 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   className="select-inventory-items-registration"
                   value={itemForm.main_category_id}
                   onChange={(e) => {
-                    setItemForm((prev) => ({ ...prev, main_category_id: e.target.value }));
-                    setSelectedMainCategory(e.target.value);
+                    const selectedId = e.target.value;
+                    setItemForm((prev) => ({ ...prev, main_category_id: selectedId }));
+                    setSelectedMainCategory(selectedId);
+                    const selectedMain = mainCategories.find((cat) => cat.id === parseInt(selectedId, 10));
+                    setSelectedMainCategoryImage(selectedMain?.image_url || null);
                   }}
                   required
                 >
@@ -759,6 +825,20 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                     </option>
                   ))}
                 </select>
+                {selectedMainCategoryImage && (
+                  <button
+                    type="button"
+                    className="btn-view-category-inventory-items"
+                    onClick={() => {
+                      setCatalogImageTitle('Main Category Image');
+                      setSelectedSubCategoryImage(selectedMainCategoryImage);
+                      setShowSubCategoryImageModal(true);
+                    }}
+                    title="View Main Category Image"
+                  >
+                    <FaEye /> View
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn-add-category-inventory-items"
@@ -807,7 +887,10 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   <button
                     type="button"
                     className="btn-view-category-inventory-items"
-                    onClick={() => setShowSubCategoryImageModal(true)}
+                    onClick={() => {
+                      setCatalogImageTitle('Sub Category Image');
+                      setShowSubCategoryImageModal(true);
+                    }}
                     title="View Sub Category Image"
                   >
                     <FaEye /> View
@@ -846,6 +929,8 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                     const selectedId = e.target.value;
                     setItemForm((prev) => ({ ...prev, sub_sub_category_id: selectedId }));
                     setSelectedSubSubCategory(selectedId);
+                    const selectedSubSub = subSubCategories.find((ssc) => ssc.id === parseInt(selectedId, 10));
+                    setSelectedSubSubCategoryImage(selectedSubSub?.image_url || null);
                   }}
                   disabled={!itemForm.sub_category_id}
                 >
@@ -858,6 +943,20 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                       </option>
                     ))}
                 </select>
+                {selectedSubSubCategoryImage && (
+                  <button
+                    type="button"
+                    className="btn-view-category-inventory-items"
+                    onClick={() => {
+                      setCatalogImageTitle('Sub-Sub Category Image');
+                      setSelectedSubCategoryImage(selectedSubSubCategoryImage);
+                      setShowSubCategoryImageModal(true);
+                    }}
+                    title="View Sub-Sub Category Image"
+                  >
+                    <FaEye /> View
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn-add-category-inventory-items"
@@ -889,6 +988,53 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
               onChange={(e) => setItemForm((prev) => ({ ...prev, item_name: e.target.value }))}
               required
             />
+          </div>
+
+          <div className="form-row-inventory-items">
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="material_no">
+                Material No
+              </label>
+              <input
+                type="text"
+                id="material_no"
+                className="input-inventory-items-registration"
+                value={itemForm.material_no}
+                onChange={(e) => setItemForm((prev) => ({ ...prev, material_no: e.target.value }))}
+              />
+            </div>
+            <div className="form-group-inventory-items-registration">
+              <label className="label-inventory-items-registration" htmlFor="item_image">
+                Image
+              </label>
+              <input
+                type="file"
+                id="item_image"
+                accept="image/*"
+                className="input-inventory-items-registration"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                      setItemForm((prev) => ({
+                        ...prev,
+                        image: file,
+                        imagePreview: reader.result,
+                      }));
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                }}
+              />
+              {itemForm.imagePreview && (
+                <img
+                  src={itemForm.imagePreview}
+                  alt="Item preview"
+                  style={{ maxWidth: '120px', maxHeight: '80px', marginTop: '8px' }}
+                />
+              )}
+            </div>
           </div>
 
           <div className="form-group-inventory-items-registration">
@@ -1253,6 +1399,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                 <th>Sub Category</th>
                 <th>Sub-Sub Category</th>
                 <th>Item</th>
+                <th>Material No</th>
                 <th>Item Category</th>
                 <th>Actions</th>
               </tr>
@@ -1265,9 +1412,10 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   <td>{item.sub_category_name || '-'}</td>
                   <td>{item.sub_sub_category_name || '-'}</td>
                   <td>{item.item_name || '-'}</td>
+                  <td>{item.material_no || '-'}</td>
                   <td>
-                    <span className={`item-category-badge-inventory-items ${item.item_category === 's' ? 'stock-item' : 'inventory-item'}`}>
-                      {item.item_category === 's' ? 'Stock Item' : 'Assets Item'}
+                    <span className={`item-category-badge-inventory-items ${isStockCategory(item.item_category) ? 'stock-item' : 'inventory-item'}`}>
+                      {isStockCategory(item.item_category) ? 'Stock Item' : 'Assets Item'}
                     </span>
                   </td>
                   <td className="actions-inventory-items">
@@ -1352,6 +1500,38 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   onChange={(e) => setMainCategoryForm((prev) => ({ ...prev, description: e.target.value }))}
                   style={{ height: '80px', minHeight: '80px' }}
                 />
+              </div>
+              <div className="form-group-inventory-items-registration">
+                <label className="label-inventory-items-registration" htmlFor="main_category_image">
+                  Image
+                </label>
+                <input
+                  type="file"
+                  id="main_category_image"
+                  accept="image/*"
+                  className="input-inventory-items-registration"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setMainCategoryForm((prev) => ({
+                          ...prev,
+                          image: file,
+                          imagePreview: reader.result,
+                        }));
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                />
+                {mainCategoryForm.imagePreview && (
+                  <img
+                    src={mainCategoryForm.imagePreview}
+                    alt="Main category preview"
+                    style={{ maxWidth: '120px', maxHeight: '80px', marginTop: '8px' }}
+                  />
+                )}
               </div>
               <div className="modal-footer-inventory-items">
                 <button type="submit" className="btn-submit-inventory-items-registration">
@@ -1661,6 +1841,28 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   <span className="detail-value-inventory-items">{selectedItem.item_name || '-'}</span>
                 </div>
                 <div className="detail-row-inventory-items">
+                  <span className="detail-label-inventory-items">Material No:</span>
+                  <span className="detail-value-inventory-items">{selectedItem.material_no || '-'}</span>
+                </div>
+                {selectedItem.image_url && (
+                  <div className="detail-row-inventory-items">
+                    <span className="detail-label-inventory-items">Image:</span>
+                    <span className="detail-value-inventory-items">
+                      <button
+                        type="button"
+                        className="btn-view-category-inventory-items"
+                        onClick={() => {
+                          setCatalogImageTitle('Item Image');
+                          setSelectedSubCategoryImage(selectedItem.image_url);
+                          setShowSubCategoryImageModal(true);
+                        }}
+                      >
+                        <FaEye /> View
+                      </button>
+                    </span>
+                  </div>
+                )}
+                <div className="detail-row-inventory-items">
                   <span className="detail-label-inventory-items">Main Category:</span>
                   <span className="detail-value-inventory-items">{selectedItem.main_category_name || '-'}</span>
                 </div>
@@ -1674,8 +1876,8 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                 </div>
                 <div className="detail-row-inventory-items">
                   <span className="detail-label-inventory-items">Item Category:</span>
-                  <span className={`detail-value-inventory-items item-category-badge-inventory-items ${selectedItem.item_category === 's' ? 'stock-item' : 'inventory-item'}`}>
-                    {selectedItem.item_category === 's' ? 'Stock Item' : 'Inventory Item'}
+                  <span className={`detail-value-inventory-items item-category-badge-inventory-items ${isStockCategory(selectedItem.item_category) ? 'stock-item' : 'inventory-item'}`}>
+                    {isStockCategory(selectedItem.item_category) ? 'Stock Item' : 'Inventory Item'}
                   </span>
                 </div>
                 <div className="detail-row-inventory-items">
@@ -1796,6 +1998,52 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   onChange={(e) => setItemForm((prev) => ({ ...prev, item_name: e.target.value }))}
                   required
                 />
+              </div>
+              <div className="form-row-inventory-items">
+                <div className="form-group-inventory-items-registration">
+                  <label className="label-inventory-items-registration" htmlFor="edit_material_no">
+                    Material No
+                  </label>
+                  <input
+                    type="text"
+                    id="edit_material_no"
+                    className="input-inventory-items-registration"
+                    value={itemForm.material_no || ''}
+                    onChange={(e) => setItemForm((prev) => ({ ...prev, material_no: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group-inventory-items-registration">
+                  <label className="label-inventory-items-registration" htmlFor="edit_item_image">
+                    Image
+                  </label>
+                  <input
+                    type="file"
+                    id="edit_item_image"
+                    accept="image/*"
+                    className="input-inventory-items-registration"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setItemForm((prev) => ({
+                            ...prev,
+                            image: file,
+                            imagePreview: reader.result,
+                          }));
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                  />
+                  {itemForm.imagePreview && (
+                    <img
+                      src={itemForm.imagePreview}
+                      alt="Item preview"
+                      style={{ maxWidth: '120px', maxHeight: '80px', marginTop: '8px' }}
+                    />
+                  )}
+                </div>
               </div>
               <div className="form-row-inventory-items">
                 <div className="form-group-inventory-items-registration">
@@ -2022,7 +2270,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
         <div className="modal-overlay-inventory-items" onClick={() => setShowSubCategoryImageModal(false)}>
           <div className="modal-content-inventory-items image-modal-inventory-items" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-inventory-items">
-              <h2>Sub Category Image</h2>
+              <h2>{catalogImageTitle}</h2>
               <button
                 type="button"
                 className="close-btn-inventory-items"
@@ -2034,7 +2282,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
             <div className="modal-body-inventory-items image-modal-body-inventory-items">
               <img 
                 src={selectedSubCategoryImage} 
-                alt="Sub Category" 
+                alt={catalogImageTitle} 
                 className="subcategory-full-image-inventory-items"
                 onError={(e) => {
                   e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300"%3E%3Crect fill="%23ddd" width="400" height="300"/%3E%3Ctext fill="%23999" font-family="sans-serif" font-size="20" dy="10.5" font-weight="bold" x="50%25" y="50%25" text-anchor="middle"%3EImage not found%3C/text%3E%3C/svg%3E';

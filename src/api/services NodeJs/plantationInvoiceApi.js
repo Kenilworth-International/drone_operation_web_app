@@ -173,6 +173,22 @@ export const plantationInvoiceApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
     }),
+    restorePlantationInvoice: builder.mutation({
+      queryFn: async (id) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: `/api/plantation-invoices/${id}/restore`,
+            method: 'POST',
+            body: {},
+          },
+          {},
+          {}
+        );
+        if (result.error) return result;
+        return { data: result.data?.data || null };
+      },
+      invalidatesTags: ['PlantationInvoices', 'PlantationInvoicePayments'],
+    }),
     getPlantationInvoiceById: builder.query({
       queryFn: async (id) => {
         const result = await nodeBackendBaseQuery(
@@ -478,6 +494,7 @@ export const {
   useListPlantationInvoicesQuery,
   useLazyGetPlantationInvoiceByIdQuery,
   useVoidPlantationInvoiceMutation,
+  useRestorePlantationInvoiceMutation,
   useListPlantationInvoicePaymentsQuery,
   useAddPlantationInvoicePaymentMutation,
   useVoidPlantationInvoicePaymentMutation,

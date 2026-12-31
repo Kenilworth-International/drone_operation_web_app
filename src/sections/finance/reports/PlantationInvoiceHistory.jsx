@@ -15,6 +15,7 @@ import {
   useListPlantationInvoicesQuery,
   useLazyGetPlantationInvoiceByIdQuery,
   useVoidPlantationInvoiceMutation,
+  useRestorePlantationInvoiceMutation,
   useListPlantationInvoicePaymentsQuery,
   useAddPlantationInvoicePaymentMutation,
   useVoidPlantationInvoicePaymentMutation,
@@ -809,9 +810,11 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
   const [showVoided, setShowVoided] = useState(false);
   const [search, setSearch] = useState('');
   const [voidTarget, setVoidTarget] = useState(null);
+  const [restoreTarget, setRestoreTarget] = useState(null);
   const [loadInvoice, { isLoading: loadingOne }] = useLazyGetPlantationInvoiceByIdQuery();
   const { chooseAddress, addressChoiceModal } = useInvoiceAddressChoice();
   const [voidInvoice, { isLoading: voidingInvoice }] = useVoidPlantationInvoiceMutation();
+  const [restoreInvoice, { isLoading: restoringInvoice }] = useRestorePlantationInvoiceMutation();
 
   const yearOptions = useMemo(() => buildYearOptions(8), []);
 
@@ -894,6 +897,29 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
       return;
     }
     setVoidTarget(row);
+  };
+
+  const openRestoreInvoice = (row) => {
+    const blocked = row?.restore_block_reason;
+    if (blocked) {
+      toast.error(blocked);
+      return;
+    }
+    setRestoreTarget(row);
+  };
+
+  const confirmRestoreInvoice = async () => {
+    if (!restoreTarget) return;
+    try {
+      await restoreInvoice(restoreTarget.id).unwrap();
+      toast.success(
+        `${String(restoreTarget.invoice_type) === 'credit_note' ? 'Credit note' : 'Invoice'} #${restoreTarget.invoice_no} is live again`
+      );
+      setRestoreTarget(null);
+      refetch();
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Failed to make this document live');
+    }
   };
 
   const confirmVoidInvoice = async (reason) => {
@@ -1139,7 +1165,20 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
                           >
                             Void
                           </button>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            className="inv-btn inv-btn--ghost"
+                            disabled={restoringInvoice || row.can_restore === false}
+                            onClick={() => openRestoreInvoice(row)}
+                            title={
+                              row.restore_block_reason ||
+                              'Make this voided document live again. Blocked if an invoice or credit note was already created for these estates and period.'
+                            }
+                          >
+                            Live
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1172,6 +1211,17 @@ export default function PlantationInvoiceHistory({ onInvoicePreview }) {
         busy={voidingInvoice}
         onCancel={() => setVoidTarget(null)}
         onConfirm={(reason) => void confirmVoidInvoice(reason)}
+      />
+      <ConfirmDialog
+        open={restoreTarget != null}
+        title={`Make ${
+          String(restoreTarget?.invoice_type) === 'credit_note' ? 'credit note' : 'invoice'
+        } live`}
+        message={`Make #${restoreTarget?.invoice_no} live again? This is allowed only when no invoice or credit note has been created for the same estates and period.`}
+        confirmLabel="Make live"
+        busy={restoringInvoice}
+        onCancel={() => setRestoreTarget(null)}
+        onConfirm={() => void confirmRestoreInvoice()}
       />
       {addressChoiceModal}
     </div>
