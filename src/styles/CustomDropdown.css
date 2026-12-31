@@ -20,6 +20,15 @@
   background-color: #f8f9fa;
 }
 
+.selected.has-multi-selection {
+  background-color: #e8f1f8;
+}
+
+.selected.has-multi-selection .selected-label {
+  color: #004B71;
+  font-weight: 600;
+}
+
 /* Icon Styling */
 .dropdown-icon {
   margin-left: 12px; /* Adjusted for better spacing */
@@ -98,14 +107,24 @@
   font-size: 14px; /* Slightly smaller item font */
 }
 
-.option:hover,
-.option.option-selected {
-  background-color: #e6f7ff;
+.option:hover {
+  background-color: #eef4f8;
   color: #004B71;
 }
 
-.option.option-selected {
+.option.option-selected,
+.option.option-selected:hover {
+  background-color: #004B71;
+  color: #fff;
   font-weight: 600;
+}
+
+.option.option-selected::before {
+  content: "✓";
+  display: inline-block;
+  width: 1.1em;
+  margin-right: 4px;
+  font-weight: 700;
 }
 
 /* Align text properly inside the dropdown */

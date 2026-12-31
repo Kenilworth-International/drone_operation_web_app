@@ -162,6 +162,12 @@
   font-size: 11.5px;
 }
 
+.accept-monthly-actions-row .custom-dropdown .option.option-selected,
+.accept-monthly-actions-row .custom-dropdown .option.option-selected:hover {
+  background-color: #004b71;
+  color: #fff;
+}
+
 .accept-monthly-actions-row .accept-monthly-mark-btn {
   width: auto;
   max-width: none;

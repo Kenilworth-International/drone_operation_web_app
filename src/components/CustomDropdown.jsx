@@ -87,7 +87,11 @@ const CustomDropdown = ({
 
   return (
     <div className="custom-dropdown" ref={dropdownRef}>
-      <div className="selected" onClick={toggleDropdown} disabled={isLoading}>
+      <div
+        className={`selected${isMulti && selectedMultiIds.size ? ' has-multi-selection' : ''}`}
+        onClick={toggleDropdown}
+        disabled={isLoading}
+      >
         {isLoading ? (
           <div className="loading-state">
             <Bars
