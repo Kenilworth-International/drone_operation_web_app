@@ -78,6 +78,33 @@
   gap: 0.4rem;
 }
 
+.fd-basis {
+  display: inline-flex;
+  height: 1.85rem;
+  border: 1px solid #d0dae6;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.fd-basis button {
+  margin: 0;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fd-brand);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fd-basis button.is-active {
+  background: var(--fd-brand);
+  color: #fff;
+}
+
 .fd-month-field {
   display: flex;
   align-items: center;

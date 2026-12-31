@@ -5,6 +5,7 @@ import '../../../styles/plantationInvoice.css';
 import { COMPANY } from '../../../config/companyConstants';
 import { downloadPlantationInvoicePdf } from './plantationInvoicePdfExport';
 import { invoicePurchaserDetails } from './invoicePurchaser';
+import { withCreditNoteEstateLines } from './plantationInvoiceLineItems';
 import {
   isBillableServiceLine,
   sumInvoiceLineHa,
@@ -51,6 +52,7 @@ export default function PlantationInvoicePrint({ invoice, onClose, onBack, varia
   };
 
   if (!invoice) return null;
+  invoice = withCreditNoteEstateLines(invoice);
 
   const logoSrc = `${process.env.PUBLIC_URL || ''}${invoice.logo_path || '/assets/images/kenilowrthlogoDark.png'}`;
   const { taxLine: purchaserTax, lines: purchaserLines } = invoicePurchaserDetails(invoice);

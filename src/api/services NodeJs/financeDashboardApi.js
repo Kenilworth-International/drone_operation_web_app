@@ -10,7 +10,7 @@ export const financeDashboardApi = baseApi.injectEndpoints({
             {
               url: '/api/finance-dashboard/summary',
               method: 'POST',
-              body: { month: params.month || null },
+              body: { month: params.month || null, date_basis: params.date_basis || null },
             },
             {},
             {}
@@ -34,6 +34,7 @@ export const financeDashboardApi = baseApi.injectEndpoints({
                 month: params.month || null,
                 metric: params.metric || null,
                 category: params.category || null,
+                date_basis: params.date_basis || null,
               },
             },
             {},

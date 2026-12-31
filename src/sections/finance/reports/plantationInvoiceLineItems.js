@@ -229,12 +229,200 @@ export function buildSettlementSummaryLineItems({
   return lineItems;
 }
 
+const CREDIT_MISSIONS = ['Spray', 'Spread', 'Scout'];
+
+function creditHaText(n) {
+  return round2(n).toFixed(2);
+}
+
+function creditRateForMission(mission, billedLines, completedLines, plantation) {
+  const match = (lines) =>
+    (lines || []).find(
+      (line) => line && line.line_type !== 'fuel_surcharge' && String(line.mission_type) === mission && Number(line.rate) > 0
+    );
+  const found = match(completedLines) || match(billedLines);
+  if (found) return Number(found.rate);
+  return rateForMission(plantation, mission);
+}
+
+/**
+ * Credit note lines, estate by estate like the pre-invoice.
+ * Ha = billed Ha − completed Ha. Over-covered estates stay as negative lines.
+ * Returns null when the billed or completed side has no estate split.
+ */
+export function buildCreditNoteEstateLines({
+  billedLines,
+  completedByEstate,
+  completedLines,
+  plantation,
+  periodEnd,
+  invoiceDate,
+}) {
+  const billed = new Map();
+  const completed = new Map();
+  const names = new Map();
+  const order = [];
+  const remember = (estateId, name) => {
+    const id = Number(estateId);
+    if (!Number.isFinite(id) || id <= 0) return null;
+    if (!names.has(id)) {
+      order.push(id);
+      names.set(id, String(name || '').trim());
+    } else if (!names.get(id) && name) {
+      names.set(id, String(name).trim());
+    }
+    return id;
+  };
+
+  let billedHasEstate = false;
+  for (const line of billedLines || []) {
+    if (!line || line.line_type === 'fuel_surcharge') continue;
+    const mission = String(line.mission_type || '');
+    if (!CREDIT_MISSIONS.includes(mission)) continue;
+    const id = remember(line.estate_id, line.estate_name);
+    if (id == null) continue;
+    billedHasEstate = true;
+    const key = `${id}|${mission}`;
+    billed.set(key, round2((billed.get(key) || 0) + (Number(line.qty) || 0)));
+  }
+
+  let completedHasEstate = false;
+  for (const row of completedByEstate || []) {
+    const id = remember(row?.estate_id, row?.estate_name);
+    if (id == null) continue;
+    completedHasEstate = true;
+    for (const mission of CREDIT_MISSIONS) {
+      completed.set(`${id}|${mission}`, round2(Number(row?.[mission]) || 0));
+    }
+  }
+  if (!billedHasEstate || !completedHasEstate) return null;
+
+  const serviceDate = String(invoiceDate || periodEnd || '').slice(0, 10) || null;
+  const lineItems = [];
+  for (const estateId of order) {
+    const estateName = names.get(estateId) || 'Estate';
+    for (const mission of CREDIT_MISSIONS) {
+      const key = `${estateId}|${mission}`;
+      const billedHa = round2(billed.get(key) || 0);
+      const completedHa = round2(completed.get(key) || 0);
+      const qty = round2(billedHa - completedHa);
+      if (Math.abs(qty) < 0.009) continue;
+      const rate = Number(creditRateForMission(mission, billedLines, completedLines, plantation));
+      if (!Number.isFinite(rate)) continue;
+      lineItems.push({
+        date: serviceDate,
+        activity: activityLabel(mission, estateName),
+        description: `${summaryDescription(mission, periodEnd)} · billed ${creditHaText(billedHa)} − completed ${creditHaText(completedHa)}${
+          qty < 0 ? ` · over by ${creditHaText(Math.abs(qty))} Ha` : ''
+        }`,
+        qty,
+        rate,
+        amount: round2(qty * rate),
+        sku: '',
+        mission_type: mission,
+        line_style: 'estate',
+        estate_id: estateId,
+        estate_name: estateName,
+        billed_ha: billedHa,
+        completed_ha: completedHa,
+      });
+    }
+  }
+  return lineItems;
+}
+
+function creditNoteAlreadyEstate(lines) {
+  return (lines || []).some((line) => line && line.line_type !== 'fuel_surcharge' && Number(line.estate_id) > 0);
+}
+
+/** Show an issued credit note estate by estate when the saved lines are still a plantation summary. */
+export function withCreditNoteEstateLines(invoice) {
+  if (!invoice || String(invoice.invoice_type || '') !== 'credit_note') return invoice;
+  if (invoice.previous_credit_note || invoice.snapshot?.previous_credit_note) return invoice;
+  if (creditNoteAlreadyEstate(invoice.line_items)) return invoice;
+  const lines = buildCreditNoteEstateLines({
+    billedLines: invoice.linked_pre_invoice?.line_items || invoice.snapshot?.draft?.billed_line_items,
+    completedByEstate:
+      invoice.snapshot?.billing_ha_by_estate || invoice.snapshot?.draft?.billing_ha_by_estate,
+    completedLines: invoice.snapshot?.completed_line_items || invoice.snapshot?.draft?.completed_line_items,
+    plantation: invoice.snapshot?.draft?.plantation,
+    periodEnd: invoice.period_end,
+    invoiceDate: invoice.invoice_date,
+  });
+  if (!lines?.length) return invoice;
+  const fuel = (invoice.line_items || []).find((line) => line && line.line_type === 'fuel_surcharge');
+  const withFuel = fuel
+    ? appendCreditNoteFuelLines(lines, fuel)
+    : lines;
+  const subtotal = round2(withFuel.reduce((s, li) => s + (Number(li.amount) || 0), 0));
+  if (Math.abs(subtotal - (Number(invoice.subtotal) || 0)) > 0.05) return invoice;
+  return { ...invoice, line_items: withFuel };
+}
+
+function appendCreditNoteFuelLines(lines, fuel) {
+  const rate = Number(fuel.rate);
+  if (!Number.isFinite(rate) || rate === 0) return lines;
+  const result = [];
+  for (const line of lines) {
+    result.push(line);
+    if (line.mission_type !== 'Spray' || Math.abs(Number(line.qty) || 0) < 0.009) continue;
+    const qty = round2(line.qty);
+    const estateName = String(line.estate_name || '').trim() || 'Estate';
+    result.push({
+      activity: `Service: Spraying - ${estateName} Fuel surcharge`,
+      description: (() => {
+        const billedMatch = String(line.description || '').match(
+          /billed [\d.,]+ − completed [\d.,]+(?: · over by [\d.,]+ Ha)?/
+        );
+        return billedMatch ? `Fuel surcharge · ${billedMatch[0]}` : 'Fuel surcharge';
+      })(),
+      qty,
+      plan_count: null,
+      rate,
+      amount: round2(qty * rate),
+      sku: '',
+      mission_type: 'FuelSurcharge',
+      line_type: 'fuel_surcharge',
+      parent_mission_type: 'Spray',
+      estate_id: line.estate_id,
+      estate_name: estateName,
+      fuel_price: fuel.fuel_price,
+      fuel_base_price: fuel.fuel_base_price,
+      fuel_liters_per_ha: fuel.fuel_liters_per_ha,
+      date: line.date,
+    });
+  }
+  return result;
+}
+
 /** Prefer work-summary / per-estate API data over merged single-line drafts. */
 export function mergeDraftWithWorkSummaryLines(draft, options) {
   if (!draft) return draft;
   const periodLabel = draft.period_label;
 
-  // Final settlement / credit note: keep plantation-level summary (sample table style).
+  // Credit notes stay billed Ha − completed Ha, split by estate.
+  if (draft.document_kind === 'credit_note' || draft.credit_note_basis === 'billed_minus_completed') {
+    const estateLines = buildCreditNoteEstateLines({
+      billedLines: draft.billed_line_items,
+      completedByEstate: draft.billing_ha_by_estate,
+      completedLines: draft.completed_line_items,
+      plantation: options?.plantation || draft.plantation,
+      periodEnd: options?.periodEnd || draft.period_end || options?.endDate,
+      invoiceDate: options?.invoiceDate,
+    });
+    if (estateLines?.length) {
+      const subtotal = round2(estateLines.reduce((s, li) => s + (Number(li.amount) || 0), 0));
+      return {
+        ...draft,
+        line_items: estateLines,
+        subtotal,
+        credit_note_basis: 'billed_minus_completed',
+      };
+    }
+    if (draft.credit_note_basis === 'billed_minus_completed') return draft;
+  }
+
+  // Final settlement: keep plantation-level summary (sample table style).
   if (options?.summaryStyle || draft.document_style === 'settlement_summary') {
     const summaryLines = buildSettlementSummaryLineItems({
       rows: options.rows,

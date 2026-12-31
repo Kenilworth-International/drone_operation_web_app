@@ -7,6 +7,7 @@ import {
   sumInvoiceLinePlans,
 } from './plantationInvoiceFuelSurcharge';
 import { invoicePurchaserDetails } from './invoicePurchaser';
+import { withCreditNoteEstateLines } from './plantationInvoiceLineItems';
 
 function invoiceContactPhone(source) {
   return (
@@ -169,6 +170,7 @@ function drawPartyColumn(doc, { heading, taxLine, name, subLine, lines }, x, sta
  * @param {object} invoice
  */
 export function downloadPlantationInvoicePdf(invoice) {
+  invoice = withCreditNoteEstateLines(invoice);
   const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

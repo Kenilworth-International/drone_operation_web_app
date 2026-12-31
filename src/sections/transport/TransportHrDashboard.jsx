@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as XLSX from 'xlsx';
-import { Bars } from 'react-loader-spinner';
 import { FaCalendarAlt, FaCarSide, FaCheckCircle, FaDownload, FaGasPump, FaMoneyBillWave, FaTools, FaChartLine } from 'react-icons/fa';
 import {
   ResponsiveContainer,
@@ -31,6 +30,7 @@ import {
   useGetPendingApprovalsQuery,
   useLazyGetLeaveDaysForHrByMonthQuery,
   useGetDailyKmSummaryForHrQuery,
+  useLazyGetDailyKmSummaryForHrQuery,
 } from '../../api/services NodeJs/vehicleRentApi';
 import DriverAdvanceApprovals from '../hr&admin/driverAdvanceApprovals/DriverAdvanceApprovals';
 import FuelApprovals from '../hr&admin/fuelApprovals/FuelApprovals';
@@ -201,11 +201,38 @@ const SUMMARY_DETAIL_KEYS = new Set([
 
 const VEHICLE_MODULE_PARAM = 'vehicleManagement';
 
+function TodShimmer({ className = '' }) {
+  return <span className={`tod-skeleton-shimmer-transport-hr ${className}`.trim()} aria-hidden="true" />;
+}
+
+function TodSummaryCardSkeleton() {
+  return (
+    <div className="summary-card-transport-hr tod-skeleton-card-transport-hr">
+      <TodShimmer className="tod-skeleton-line-transport-hr tod-skeleton-line-transport-hr--title" />
+      <div className="metric-chip-row-transport-hr">
+        <TodShimmer className="tod-skeleton-chip-transport-hr" />
+        <TodShimmer className="tod-skeleton-chip-transport-hr" />
+        <TodShimmer className="tod-skeleton-chip-transport-hr" />
+      </div>
+    </div>
+  );
+}
+
+function TodAdminCardSkeleton() {
+  return (
+    <div className="vehicle-admin-stat-card-transport-hr tod-skeleton-card-transport-hr">
+      <TodShimmer className="tod-skeleton-line-transport-hr tod-skeleton-line-transport-hr--label" />
+      <TodShimmer className="tod-skeleton-line-transport-hr tod-skeleton-line-transport-hr--value" />
+      <TodShimmer className="tod-skeleton-line-transport-hr" />
+      <TodShimmer className="tod-skeleton-line-transport-hr tod-skeleton-line-transport-hr--short" />
+    </div>
+  );
+}
+
 function TransportHrDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [detailModule, setDetailModule] = useState(null);
   const [leaveHistoryOpen, setLeaveHistoryOpen] = useState(false);
-  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [leaveMonthFilter, setLeaveMonthFilter] = useState('');
   const [chartMonth, setChartMonth] = useState('');
   const [chartVehicleNo, setChartVehicleNo] = useState('');
@@ -368,8 +395,13 @@ function TransportHrDashboard() {
     }
   };
   const { data: vehicles = [], isLoading: loadingVehicles, refetch: refetchVehicles } = useGetVehicleAppVehiclesQuery();
-  const { data: vehicleDrivers = [], refetch: refetchDrivers } = useGetVehicleAppDriversQuery();
-  const { data: fuelCards = [] } = useGetDriverFuelCardsQuery({});
+  const { data: vehicleDrivers = [], refetch: refetchDrivers } = useGetVehicleAppDriversQuery(undefined, {
+    skip: !vehicleDriverModal.open,
+  });
+  const { data: fuelCards = [] } = useGetDriverFuelCardsQuery(
+    {},
+    { skip: !vehicleCardModal.open }
+  );
   const [saveVehicleAppVehicle, { isLoading: savingVehicleCard }] = useSaveVehicleAppVehicleMutation();
   const maintenanceMonthOptions = useMemo(() => getRollingMonthOptions(36), []);
   const { data: maintenanceRequests = [], isLoading: loadingMaintenance } = useGetVehicleAppMaintenanceRequestsQuery(
@@ -390,21 +422,28 @@ function TransportHrDashboard() {
   const {
     data: kmChartRows = [],
     isLoading: loadingKmChart,
+    isFetching: fetchingKmChart,
   } = useGetDailyKmSummaryForHrQuery({
     yearMonth: effectiveChartMonth,
     vehicle_no: chartVehicleNo || undefined,
     ownership: chartOwnershipApi,
   });
+  const shouldFetchSplitKm = !chartVehicleNo && chartViewMode === 'separate';
   const {
     data: kmVehicleChartRows = [],
     isLoading: loadingKmVehicleChart,
-  } = useGetDailyKmSummaryForHrQuery({
-    yearMonth: effectiveChartMonth,
-    vehicle_no: chartVehicleNo || undefined,
-    split_by_vehicle: 1,
-    ownership: chartOwnershipApi,
-  });
-  const { data: hrTransportEstimatePayload } = useGetHrTransportEstimatesQuery(
+    isFetching: fetchingKmVehicleChart,
+  } = useGetDailyKmSummaryForHrQuery(
+    {
+      yearMonth: effectiveChartMonth,
+      vehicle_no: chartVehicleNo || undefined,
+      split_by_vehicle: 1,
+      ownership: chartOwnershipApi,
+    },
+    { skip: !shouldFetchSplitKm }
+  );
+  const [fetchKmVehicleChart, { isFetching: exportingKmVehicleChart }] = useLazyGetDailyKmSummaryForHrQuery();
+  const { data: hrTransportEstimatePayload, isLoading: loadingHrEstimates } = useGetHrTransportEstimatesQuery(
     { assignment_date: today },
     { skip: !today }
   );
@@ -420,8 +459,9 @@ function TransportHrDashboard() {
     { skip: !showTransportDetailModal || !transportDetailAssignmentId }
   );
   const [assignTransportDetails, { isLoading: savingTransport }] = useAssignPilotTransportDetailsMutation();
-  const isPrimaryLoading = loadingVehicles || loadingMaintenance || loadingLeaves || loadingRent || loadingAdvance;
   const hrTransportEstimates = hrTransportEstimatePayload?.data || [];
+  const chartBusy = loadingKmChart || fetchingKmChart;
+  const splitChartBusy = shouldFetchSplitKm && (loadingKmVehicleChart || fetchingKmVehicleChart);
   const transportOptions = transportOptionsData?.data || null;
   const transportDrivers = useMemo(
     () => transportOptions?.drivers || [],
@@ -651,12 +691,6 @@ function TransportHrDashboard() {
       setLeaveMonthFilter('');
     }
   }, [leaveHistoryOpen]);
-
-  useEffect(() => {
-    if (!initialLoadComplete && !isPrimaryLoading) {
-      setInitialLoadComplete(true);
-    }
-  }, [initialLoadComplete, isPrimaryLoading]);
 
   const openLeaveHistoryModal = () => {
     setLeaveHistoryOpen(true);
@@ -1130,7 +1164,7 @@ function TransportHrDashboard() {
   }, [chartVehicleSeriesRows]);
   const isAllVehiclesView = !chartVehicleNo;
   const shouldShowSeparateChart = isAllVehiclesView && chartViewMode === 'separate';
-  const isChartLoading = shouldShowSeparateChart ? loadingKmVehicleChart : loadingKmChart;
+  const isChartLoading = shouldShowSeparateChart ? splitChartBusy : chartBusy;
   const chartTotals = useMemo(() => {
     const totalKm = chartData.reduce((sum, row) => sum + Number(row.total_km || 0), 0);
     const activeDays = chartData.filter((row) => Number(row.total_km || 0) > 0).length;
@@ -1174,9 +1208,27 @@ function TransportHrDashboard() {
     ];
     return palette[index % palette.length];
   };
-  const downloadKmChartExcel = () => {
-    if (!chartVehicleSeriesRows.length) return;
-    const rows = chartVehicleSeriesRows.map((row) => ({
+  const downloadKmChartExcel = async () => {
+    let sourceRows = chartVehicleSeriesRows;
+    if (!sourceRows.length) {
+      try {
+        const fetched = await fetchKmVehicleChart({
+          yearMonth: effectiveChartMonth,
+          vehicle_no: chartVehicleNo || undefined,
+          split_by_vehicle: 1,
+          ownership: chartOwnershipApi,
+        }).unwrap();
+        sourceRows = (fetched || []).map((row) => ({
+          ...row,
+          vehicle_no: String(row.vehicle_no || 'Unknown'),
+          dayLabel: String(row.day || '').replace(/^0/, '') || formatApiDateYmd(row.date).slice(8, 10),
+        }));
+      } catch (_) {
+        return;
+      }
+    }
+    if (!sourceRows.length) return;
+    const rows = sourceRows.map((row) => ({
       Date: toDateOnly(row.date),
       Day: row.dayLabel || String(toDateOnly(row.date) || '').slice(8, 10),
       Vehicle: row.vehicle_no || chartVehicleNo || 'Unknown',
@@ -1245,9 +1297,11 @@ function TransportHrDashboard() {
                 />
               </div>
               {loadingTransportArrangementList ? (
-                <div className="pilot-assignment-teams-loading-pilotsassign">
-                  <Bars height="32" width="32" color="#003057" ariaLabel="bars-loading" visible />
-                  <span>Loading assignment list...</span>
+                <div className="tod-skeleton-table-transport-hr" role="status" aria-label="Loading assignment list">
+                  <TodShimmer className="tod-skeleton-table-row-transport-hr" />
+                  <TodShimmer className="tod-skeleton-table-row-transport-hr" />
+                  <TodShimmer className="tod-skeleton-table-row-transport-hr" />
+                  <TodShimmer className="tod-skeleton-table-row-transport-hr" />
                 </div>
               ) : (
                 <div className="details-table-scroll-transport-hr">
@@ -1641,21 +1695,8 @@ function TransportHrDashboard() {
     return null;
   };
 
-  const showInitialLoading = !initialLoadComplete && isPrimaryLoading;
   const activeDetailMeta = MODULE_META.find((item) => item.key === detailModule) || null;
-
-  if (showInitialLoading) {
-    return (
-      <div className="dashboard-shell-transport-hr">
-        <div className="dashboard-loading-overlay-transport-hr" role="status" aria-live="polite">
-          <div className="dashboard-loading-content-transport-hr">
-            <Bars color="#004B71" height={60} width={80} />
-            <p>Loading dashboard data...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const loadingAvailableToday = loadingTransportArrangementList || loadingVehicles || loadingLeaves;
 
   if (detailModule === 'vehicleManagement') {
     return (
@@ -1664,7 +1705,7 @@ function TransportHrDashboard() {
           onBack={closeVehicleManagement}
           onVehiclesChanged={() => {
             refetchVehicles();
-            refetchDrivers();
+            if (vehicleDriverModal.open) refetchDrivers();
           }}
         />
       </div>
@@ -1785,37 +1826,47 @@ function TransportHrDashboard() {
               type="button"
               className="action-btn-outline-transport-hr km-chart-download-btn-transport-hr"
               onClick={downloadKmChartExcel}
-              disabled={loadingKmVehicleChart || !chartVehicleSeriesRows.length}
+              disabled={chartBusy || exportingKmVehicleChart || (!chartData.length && !chartVehicleSeriesRows.length)}
               title="Download vehicle-wise daily KM data to Excel"
             >
               <FaDownload size={13} style={{ marginRight: 6 }} />
-              Download Excel
+              {exportingKmVehicleChart ? 'Preparing Excel...' : 'Download Excel'}
             </button>
           </div>
         </div>
         <div className="km-chart-stats-transport-hr">
-          <div>
-            <strong>{loadingKmChart ? '-' : chartTotals.totalKm}</strong>
-            <span>Total KM</span>
-          </div>
-          <div>
-            <strong>{loadingKmChart ? '-' : chartTotals.activeDays}</strong>
-            <span>Active Days</span>
-          </div>
-          <div>
-            <strong>{loadingKmChart ? '-' : chartTotals.peakKm}</strong>
-            <span>Peak Day KM</span>
-          </div>
-          <div>
-            <strong>{loadingKmChart ? '-' : (toDateOnly(chartTotals.peakDate) || '-')}</strong>
-            <span>Peak Date</span>
-          </div>
+          {chartBusy ? (
+            <>
+              <div><TodShimmer className="tod-skeleton-stat-transport-hr" /><span>Total KM</span></div>
+              <div><TodShimmer className="tod-skeleton-stat-transport-hr" /><span>Active Days</span></div>
+              <div><TodShimmer className="tod-skeleton-stat-transport-hr" /><span>Peak Day KM</span></div>
+              <div><TodShimmer className="tod-skeleton-stat-transport-hr" /><span>Peak Date</span></div>
+            </>
+          ) : (
+            <>
+              <div>
+                <strong>{chartTotals.totalKm}</strong>
+                <span>Total KM</span>
+              </div>
+              <div>
+                <strong>{chartTotals.activeDays}</strong>
+                <span>Active Days</span>
+              </div>
+              <div>
+                <strong>{chartTotals.peakKm}</strong>
+                <span>Peak Day KM</span>
+              </div>
+              <div>
+                <strong>{toDateOnly(chartTotals.peakDate) || '-'}</strong>
+                <span>Peak Date</span>
+              </div>
+            </>
+          )}
         </div>
         <div className="km-chart-canvas-transport-hr">
           {isChartLoading ? (
-            <div className="km-chart-loading-transport-hr">
-              <Bars color="#004B71" height={42} width={62} />
-              <p>Loading daily KM data...</p>
+            <div className="km-chart-skeleton-transport-hr" role="status" aria-label="Loading daily KM data">
+              <TodShimmer className="tod-skeleton-chart-transport-hr" />
             </div>
           ) : shouldShowSeparateChart ? (
             chartDataSeparate.length ? (
@@ -1878,7 +1929,10 @@ function TransportHrDashboard() {
         </div>
       </div>
 
-      <div className="summary-grid-transport-hr">
+      <div className="summary-grid-transport-hr" aria-busy={loadingAvailableToday || loadingMaintenance || loadingFuel || loadingRent || loadingAdvance || loadingLeaves}>
+        {loadingAvailableToday ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr summary-card-transport-hr--compact"
           role="button"
@@ -1897,15 +1951,19 @@ function TransportHrDashboard() {
           </div>
           <div className="metric-chip-row-transport-hr">
             <span className="metric-chip-transport-hr">
-              Pending assign: {loadingTransportArrangementList ? '-' : pendingVehicleAssignmentCount}
+              Pending assign: {pendingVehicleAssignmentCount}
             </span>
             
             <span className="metric-chip-transport-hr">
-              Available pairs: {loadingVehicles || loadingLeaves ? '-' : availableVehicles.length}
+              Available pairs: {availableVehicles.length}
             </span>
           </div>
         </div>
+        )}
 
+        {loadingMaintenance ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr"
           role="button"
@@ -1923,12 +1981,16 @@ function TransportHrDashboard() {
             <strong>Maintenance Approvals</strong>
           </div>
           <div className="metric-chip-row-transport-hr">
-            <span className="metric-chip-transport-hr">Pending: {loadingMaintenance ? '-' : maintenanceStats.pending}</span>
-            <span className="metric-chip-transport-hr">Approved: {loadingMaintenance ? '-' : maintenanceStats.approved}</span>
-            <span className="metric-chip-transport-hr">Declined: {loadingMaintenance ? '-' : maintenanceStats.declined}</span>
+            <span className="metric-chip-transport-hr">Pending: {maintenanceStats.pending}</span>
+            <span className="metric-chip-transport-hr">Approved: {maintenanceStats.approved}</span>
+            <span className="metric-chip-transport-hr">Declined: {maintenanceStats.declined}</span>
           </div>
         </div>
+        )}
 
+        {loadingFuel ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr"
           role="button"
@@ -1947,14 +2009,18 @@ function TransportHrDashboard() {
           </div>
           <div className="metric-chip-row-transport-hr">
             <span className="metric-chip-transport-hr">
-              Pending: {loadingFuel ? '-' : fuelPendingRows.length}
+              Pending: {fuelPendingRows.length}
             </span>
             <span className="metric-chip-transport-hr">
-              Pending total: LKR {loadingFuel ? '-' : fuelPendingTotal.toFixed(2)}
+              Pending total: LKR {fuelPendingTotal.toFixed(2)}
             </span>
           </div>
         </div>
+        )}
 
+        {loadingRent ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr"
           role="button"
@@ -1972,12 +2038,16 @@ function TransportHrDashboard() {
             <strong>Rent Approvals</strong>
           </div>
           <div className="metric-chip-row-transport-hr">
-            <span className="metric-chip-transport-hr">Pending: {loadingRent ? '-' : rentStats.pending}</span>
-            <span className="metric-chip-transport-hr">Approved: {loadingRent ? '-' : rentStats.approved}</span>
-            <span className="metric-chip-transport-hr">Declined: {loadingRent ? '-' : rentStats.declined}</span>
+            <span className="metric-chip-transport-hr">Pending: {rentStats.pending}</span>
+            <span className="metric-chip-transport-hr">Approved: {rentStats.approved}</span>
+            <span className="metric-chip-transport-hr">Declined: {rentStats.declined}</span>
           </div>
         </div>
+        )}
 
+        {loadingAdvance ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr"
           role="button"
@@ -1995,12 +2065,16 @@ function TransportHrDashboard() {
             <strong>Advance Approvals</strong>
           </div>
           <div className="metric-chip-row-transport-hr">
-            <span className="metric-chip-transport-hr">Pending: {loadingAdvance ? '-' : advanceStats.pending}</span>
-            <span className="metric-chip-transport-hr">Approved: {loadingAdvance ? '-' : advanceStats.approved}</span>
-            <span className="metric-chip-transport-hr">Declined: {loadingAdvance ? '-' : advanceStats.declined}</span>
+            <span className="metric-chip-transport-hr">Pending: {advanceStats.pending}</span>
+            <span className="metric-chip-transport-hr">Approved: {advanceStats.approved}</span>
+            <span className="metric-chip-transport-hr">Declined: {advanceStats.declined}</span>
           </div>
         </div>
+        )}
 
+        {loadingLeaves ? (
+          <TodSummaryCardSkeleton />
+        ) : (
         <div
           className="summary-card-transport-hr summary-card-clickable-transport-hr"
           role="button"
@@ -2018,10 +2092,11 @@ function TransportHrDashboard() {
             <strong>Driver Leave Dates</strong>
           </div>
           <div className="metric-chip-row-transport-hr">
-            <span className="metric-chip-transport-hr">Today on leave: {loadingLeaves ? '-' : leaveTodayCount}</span>
-            <span className="metric-chip-transport-hr">This month: {loadingLeaves ? '-' : leaveRows.length}</span>
+            <span className="metric-chip-transport-hr">Today on leave: {leaveTodayCount}</span>
+            <span className="metric-chip-transport-hr">This month: {leaveRows.length}</span>
           </div>
         </div>
+        )}
 
       </div>
 
@@ -2034,6 +2109,9 @@ function TransportHrDashboard() {
         </div>
 
         <div className="vehicle-admin-stats-grid-transport-hr">
+          {loadingVehicles ? (
+            <TodAdminCardSkeleton />
+          ) : (
           <button
             type="button"
             className="vehicle-admin-stat-card-transport-hr vehicle-admin-stat-card-clickable-transport-hr"
@@ -2043,22 +2121,26 @@ function TransportHrDashboard() {
               <FaCarSide size={12} />
               <div className="vehicle-admin-stat-label-transport-hr">Total Vehicles</div>
             </div>
-            <div className="vehicle-admin-stat-value-transport-hr">{loadingVehicles ? '-' : vehicles.length}</div>
+            <div className="vehicle-admin-stat-value-transport-hr">{vehicles.length}</div>
             <div className="vehicle-admin-stat-sub-transport-hr">
               <div className="vehicle-admin-stat-sub-row-transport-hr">
                 <span>Active</span>
-                <strong>{loadingVehicles ? '-' : activeVehiclesCount}</strong>
+                <strong>{activeVehiclesCount}</strong>
               </div>
               <div className="vehicle-admin-stat-sub-row-transport-hr">
                 <span>Inactive</span>
-                <strong>{loadingVehicles ? '-' : inactiveVehiclesCount}</strong>
+                <strong>{inactiveVehiclesCount}</strong>
               </div>
               <div className="vehicle-admin-stat-sub-row-transport-hr">
                 <span>Assigned</span>
-                <strong>{loadingVehicles ? '-' : assignedVehicleCount}</strong>
+                <strong>{assignedVehicleCount}</strong>
               </div>
             </div>
           </button>
+          )}
+          {loadingMaintenance ? (
+            <TodAdminCardSkeleton />
+          ) : (
           <button
             type="button"
             className="vehicle-admin-stat-card-transport-hr vehicle-admin-stat-card-clickable-transport-hr"
@@ -2068,18 +2150,22 @@ function TransportHrDashboard() {
               <FaTools size={12} />
               <div className="vehicle-admin-stat-label-transport-hr">Pending Maintenance</div>
             </div>
-            <div className="vehicle-admin-stat-value-transport-hr">{loadingMaintenance ? '-' : pendingMaintenanceCount}</div>
+            <div className="vehicle-admin-stat-value-transport-hr">{pendingMaintenanceCount}</div>
             <div className="vehicle-admin-stat-sub-transport-hr">
               <div className="vehicle-admin-stat-sub-row-transport-hr">
                 <span>This month</span>
-                <strong>{loadingMaintenance ? '-' : currentMonthMaintenanceCount}</strong>
+                <strong>{currentMonthMaintenanceCount}</strong>
               </div>
               <div className="vehicle-admin-stat-sub-row-transport-hr">
                 <span>Latest pending</span>
-                <strong>{loadingMaintenance ? '-' : latestPendingMaintenance?.date ? formatApiDateYmd(latestPendingMaintenance.date) : 'None'}</strong>
+                <strong>{latestPendingMaintenance?.date ? formatApiDateYmd(latestPendingMaintenance.date) : 'None'}</strong>
               </div>
             </div>
           </button>
+          )}
+          {loadingVehicles || loadingLeaves ? (
+            <TodAdminCardSkeleton />
+          ) : (
           <button
             type="button"
             className="vehicle-admin-stat-card-transport-hr vehicle-admin-stat-card-clickable-transport-hr"
@@ -2096,6 +2182,7 @@ function TransportHrDashboard() {
               {!availableVehicles.length ? <li>No active pair available.</li> : null}
             </ul>
           </button>
+          )}
           <div
             className="vehicle-admin-stat-card-transport-hr vehicle-admin-stat-card-clickable-transport-hr"
             role="button"
@@ -2125,12 +2212,21 @@ function TransportHrDashboard() {
               </button>
             </div>
             <ul className="vehicle-admin-stat-list-transport-hr">
-              {recentLeaves.slice(0, 4).map((row) => (
-                <li key={row.id || `${row.requested_by_name}-${row.leave_date}`}>
-                  {toDateOnly(row.leave_date)} - {row.requested_by_name || '-'}
-                </li>
-              ))}
-              {!recentLeaves.length ? <li>No leave requests this month.</li> : null}
+              {loadingLeaves ? (
+                <>
+                  <li><TodShimmer className="tod-skeleton-line-transport-hr" /></li>
+                  <li><TodShimmer className="tod-skeleton-line-transport-hr tod-skeleton-line-transport-hr--short" /></li>
+                </>
+              ) : (
+                <>
+                  {recentLeaves.slice(0, 4).map((row) => (
+                    <li key={row.id || `${row.requested_by_name}-${row.leave_date}`}>
+                      {toDateOnly(row.leave_date)} - {row.requested_by_name || '-'}
+                    </li>
+                  ))}
+                  {!recentLeaves.length ? <li>No leave requests this month.</li> : null}
+                </>
+              )}
             </ul>
           </div>
         </div>
@@ -2405,26 +2501,36 @@ function TransportHrDashboard() {
               </tr>
             </thead>
             <tbody>
-              {hrTransportEstimates.map((row) => {
-                const estimate = row.estimate || null;
-                const routeSummary = Array.isArray(estimate?.route_points)
-                  ? estimate.route_points.map((point) => point.label).join(' -> ')
-                  : '-';
-                return (
-                  <tr key={row.assignment_id}>
-                    <td>{row.assignment_id || '-'}</td>
-                    <td>{row.driver_name || estimate?.driver_name || row.driver_id || '-'}</td>
-                    <td>{row.vehicle_no || row.vehicle_id || '-'}</td>
-                    <td>{estimate ? Number(estimate.total_estimated_km || 0).toFixed(3) : '-'}</td>
-                    <td title={routeSummary}>{routeSummary}</td>
+              {loadingHrEstimates ? (
+                [0, 1, 2].map((idx) => (
+                  <tr key={`estimate-skeleton-${idx}`}>
+                    <td colSpan={5}><TodShimmer className="tod-skeleton-table-row-transport-hr" /></td>
                   </tr>
-                );
-              })}
-              {!hrTransportEstimates.length ? (
-                <tr>
-                  <td colSpan={5}>No assigned transport estimates for today.</td>
-                </tr>
-              ) : null}
+                ))
+              ) : (
+                <>
+                  {hrTransportEstimates.map((row) => {
+                    const estimate = row.estimate || null;
+                    const routeSummary = Array.isArray(estimate?.route_points)
+                      ? estimate.route_points.map((point) => point.label).join(' -> ')
+                      : '-';
+                    return (
+                      <tr key={row.assignment_id}>
+                        <td>{row.assignment_id || '-'}</td>
+                        <td>{row.driver_name || estimate?.driver_name || row.driver_id || '-'}</td>
+                        <td>{row.vehicle_no || row.vehicle_id || '-'}</td>
+                        <td>{estimate ? Number(estimate.total_estimated_km || 0).toFixed(3) : '-'}</td>
+                        <td title={routeSummary}>{routeSummary}</td>
+                      </tr>
+                    );
+                  })}
+                  {!hrTransportEstimates.length ? (
+                    <tr>
+                      <td colSpan={5}>No assigned transport estimates for today.</td>
+                    </tr>
+                  ) : null}
+                </>
+              )}
             </tbody>
           </table>
         </div>

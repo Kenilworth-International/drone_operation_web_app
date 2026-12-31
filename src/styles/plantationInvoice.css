@@ -610,16 +610,54 @@
 
 .plantation-invoice-preview-table td {
   text-align: left;
+  vertical-align: top;
 }
 
-.plantation-invoice-preview-table td:nth-child(2),
-.plantation-invoice-preview-table td:nth-child(3),
-.plantation-invoice-preview-table td:nth-child(4),
-.plantation-invoice-preview-table td:nth-child(5),
 .plantation-invoice-preview-table th.num,
 .plantation-invoice-preview-table td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(1),
+.plantation-invoice-preview-table--settle td:nth-child(1) {
+  width: 11%;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(2),
+.plantation-invoice-preview-table--settle td:nth-child(2) {
+  width: 24%;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(3),
+.plantation-invoice-preview-table--settle td:nth-child(3) {
+  width: 31%;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(4),
+.plantation-invoice-preview-table--settle td:nth-child(4) {
+  width: 10%;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(5),
+.plantation-invoice-preview-table--settle td:nth-child(5) {
+  width: 11%;
+}
+
+.plantation-invoice-preview-table--settle th:nth-child(6),
+.plantation-invoice-preview-table--settle td:nth-child(6) {
+  width: 13%;
+}
+
+.plantation-invoice-preview-table--pre th:nth-child(1),
+.plantation-invoice-preview-table--pre td:nth-child(1) {
+  width: 22%;
+}
+
+.plantation-invoice-preview-table--pre th:nth-child(2),
+.plantation-invoice-preview-table--pre td:nth-child(2) {
+  width: 30%;
 }
 
 .plantation-invoice-preview-table tfoot td {

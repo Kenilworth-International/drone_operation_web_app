@@ -1689,3 +1689,82 @@
   padding-top: 12px;
   border-top: 1px solid #e2e8f0;
 }
+
+.tod-skeleton-shimmer-transport-hr {
+  display: block;
+  background: linear-gradient(90deg, #e4eef5 0%, #f7fbfe 48%, #e4eef5 100%);
+  background-size: 200% 100%;
+  animation: tod-skeleton-shimmer-transport-hr 1.15s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.tod-skeleton-card-transport-hr {
+  pointer-events: none;
+}
+
+.tod-skeleton-line-transport-hr {
+  height: 12px;
+  width: 100%;
+  margin: 6px 0;
+}
+
+.tod-skeleton-line-transport-hr--title {
+  height: 16px;
+  width: 58%;
+  margin-bottom: 12px;
+}
+
+.tod-skeleton-line-transport-hr--label {
+  height: 12px;
+  width: 46%;
+}
+
+.tod-skeleton-line-transport-hr--value {
+  height: 28px;
+  width: 34%;
+  margin: 10px 0 12px;
+}
+
+.tod-skeleton-line-transport-hr--short {
+  width: 62%;
+}
+
+.tod-skeleton-chip-transport-hr {
+  height: 24px;
+  width: 92px;
+  border-radius: 999px;
+}
+
+.tod-skeleton-stat-transport-hr {
+  height: 22px;
+  width: 54px;
+  margin-bottom: 6px;
+}
+
+.tod-skeleton-chart-transport-hr {
+  height: 280px;
+  width: 100%;
+  border-radius: 12px;
+}
+
+.km-chart-skeleton-transport-hr {
+  min-height: 280px;
+  display: flex;
+  align-items: stretch;
+}
+
+.tod-skeleton-table-transport-hr {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+
+.tod-skeleton-table-row-transport-hr {
+  height: 34px;
+  width: 100%;
+}
+
+@keyframes tod-skeleton-shimmer-transport-hr {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}

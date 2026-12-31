@@ -1155,7 +1155,7 @@ export default function CreatePlantationInvoiceModal({
                     <strong>
                       {isCreditNote
                         ? differenceCreditNote
-                          ? 'Credit note (billed Ha minus completed Ha — not a tax invoice)'
+                          ? 'Credit note, estate by estate: billed Ha minus completed Ha. Over-covered estates are shown as a minus so the total credit is clear.'
                           : 'Credit note (coverage exceeds sprayed work — not a tax invoice)'
                         : 'Advance / credit reconciliation'}
                     </strong>
@@ -1377,85 +1377,6 @@ export default function CreatePlantationInvoiceModal({
                   </div>
                 </div>
               </div>
-
-              {!displayDraft?.line_items?.length ? (
-                <p style={{ color: isCreditNote && coverage > 0 ? '#9a3412' : '#b45309' }}>
-                  {isCreditNote && coverage > 0
-                    ? 'No sprayed work this period — line items stay empty. Sending creates a Credit Note for the full prepaid / prior credit (not a tax invoice).'
-                    : 'No invoice lines. Ensure plantation has spray/spread rates in Corporate Customers and billing Ha > 0 for selected estates.'}
-                </p>
-              ) : (
-                <div className="inv-create-table-wrap">
-                  <table className="plantation-invoice-preview-table">
-                    <thead>
-                      <tr>
-                        {isFinal ? <th>Date</th> : null}
-                        <th>Activity</th>
-                        <th>Description</th>
-                        {isPre ? <th className="num">Plans</th> : null}
-                        <th className="num">Ha</th>
-                        <th className="num">Rate</th>
-                        <th className="num">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {displayDraft.line_items.map((row, idx) => {
-                        const isFuel = row.line_type === 'fuel_surcharge';
-                        return (
-                          <tr
-                            key={`${row.estate_id ?? 'e'}-${row.mission_type}-${row.line_type || 'line'}-${idx}`}
-                            className={isFuel ? 'plantation-invoice-fuel-row' : ''}
-                          >
-                            {isFinal ? (
-                              <td>
-                                {row.date
-                                  ? String(row.date)
-                                      .slice(0, 10)
-                                      .replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
-                                  : invoiceDate
-                                    ? String(invoiceDate).replace(
-                                        /^(\d{4})-(\d{2})-(\d{2})$/,
-                                        '$2/$3/$1'
-                                      )
-                                    : '—'}
-                              </td>
-                            ) : null}
-                            <td>{row.activity}</td>
-                            <td>
-                              <small style={{ color: '#64748b' }}>{row.description}</small>
-                            </td>
-                            {isPre ? (
-                              <td className="num">
-                                {isFuel || !isBillableServiceLine(row)
-                                  ? '—'
-                                  : row.plan_count != null
-                                    ? Number(row.plan_count)
-                                    : '—'}
-                              </td>
-                            ) : null}
-                            <td className="num">{formatMoney(row.qty)}</td>
-                            <td className="num">{formatMoney(row.rate)}</td>
-                            <td className="num">{formatMoney(row.amount)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="plantation-invoice-preview-totals-row">
-                        {isFinal ? <td /> : null}
-                        <td>Total</td>
-                        <td />
-                        {isPre ? (
-                          <td className="num">{sumInvoiceLinePlans(displayDraft.line_items)}</td>
-                        ) : null}
-                        <td className="num">{formatMoney(sumInvoiceLineHa(displayDraft.line_items))}</td>
-                        <td />
-                        <td className="num">{formatMoney(displayDraft.subtotal)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              )}
 
               {preview ? (
                 <div className="plantation-invoice-totals inv-create-totals inv-create-totals--main">
@@ -1788,6 +1709,89 @@ export default function CreatePlantationInvoiceModal({
               ) : null}
               </aside>
               </div>
+
+              {!displayDraft?.line_items?.length ? (
+                <p style={{ color: isCreditNote && coverage > 0 ? '#9a3412' : '#b45309' }}>
+                  {isCreditNote && coverage > 0
+                    ? 'No sprayed work this period — line items stay empty. Sending creates a Credit Note for the full prepaid / prior credit (not a tax invoice).'
+                    : 'No invoice lines. Ensure plantation has spray/spread rates in Corporate Customers and billing Ha > 0 for selected estates.'}
+                </p>
+              ) : (
+                <div className="inv-create-table-wrap">
+                  <table
+                    className={`plantation-invoice-preview-table ${
+                      isPre ? 'plantation-invoice-preview-table--pre' : 'plantation-invoice-preview-table--settle'
+                    }`}
+                  >
+                    <thead>
+                      <tr>
+                        {isFinal ? <th>Date</th> : null}
+                        <th>Activity</th>
+                        <th>Description</th>
+                        {isPre ? <th className="num">Plans</th> : null}
+                        <th className="num">Ha</th>
+                        <th className="num">Rate</th>
+                        <th className="num">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayDraft.line_items.map((row, idx) => {
+                        const isFuel = row.line_type === 'fuel_surcharge';
+                        return (
+                          <tr
+                            key={`${row.estate_id ?? 'e'}-${row.mission_type}-${row.line_type || 'line'}-${idx}`}
+                            className={isFuel ? 'plantation-invoice-fuel-row' : ''}
+                          >
+                            {isFinal ? (
+                              <td>
+                                {row.date
+                                  ? String(row.date)
+                                      .slice(0, 10)
+                                      .replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1')
+                                  : invoiceDate
+                                    ? String(invoiceDate).replace(
+                                        /^(\d{4})-(\d{2})-(\d{2})$/,
+                                        '$2/$3/$1'
+                                      )
+                                    : '—'}
+                              </td>
+                            ) : null}
+                            <td>{row.activity}</td>
+                            <td>
+                              <small style={{ color: '#64748b' }}>{row.description}</small>
+                            </td>
+                            {isPre ? (
+                              <td className="num">
+                                {isFuel || !isBillableServiceLine(row)
+                                  ? '—'
+                                  : row.plan_count != null
+                                    ? Number(row.plan_count)
+                                    : '—'}
+                              </td>
+                            ) : null}
+                            <td className="num">{formatMoney(row.qty)}</td>
+                            <td className="num">{formatMoney(row.rate)}</td>
+                            <td className="num">{formatMoney(row.amount)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="plantation-invoice-preview-totals-row">
+                        {isFinal ? <td /> : null}
+                        <td>Total</td>
+                        <td />
+                        {isPre ? (
+                          <td className="num">{sumInvoiceLinePlans(displayDraft.line_items)}</td>
+                        ) : null}
+                        <td className="num">{formatMoney(sumInvoiceLineHa(displayDraft.line_items))}</td>
+                        <td />
+                        <td className="num">{formatMoney(displayDraft.subtotal)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
             </>
           )}
         </div>

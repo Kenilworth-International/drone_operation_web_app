@@ -6,7 +6,10 @@ const CustomDropdown = ({
   options = [],
   onSelect,
   selectedValue,
+  selectedValues = [],
   isLoading = false,
+  isMulti = false,
+  allLabel = 'All',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedOption, setSelectedOption] = useState(null);
@@ -17,6 +20,17 @@ const CustomDropdown = ({
     setSelectedOption(selectedValue);
   }, [selectedValue]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onDoc = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [isOpen]);
+
   const toggleDropdown = () => {
     if (!isLoading) {
       setIsOpen(!isOpen);
@@ -24,10 +38,31 @@ const CustomDropdown = ({
   };
 
   const handleOptionSelect = (option) => {
+    if (isMulti) {
+      if (!option?.id) {
+        onSelect([]);
+        return;
+      }
+      const current = Array.isArray(selectedValues) ? selectedValues : [];
+      const key = String(option.id);
+      const exists = current.some((item) => String(item.id) === key);
+      const next = exists
+        ? current.filter((item) => String(item.id) !== key)
+        : [...current, option];
+      onSelect(next);
+      return;
+    }
     setSelectedOption(option);
     onSelect(option);
     setIsOpen(false);
   };
+
+  const multiLabel = (() => {
+    const current = Array.isArray(selectedValues) ? selectedValues : [];
+    if (!current.length) return allLabel;
+    if (current.length === 1) return current[0]?.group || allLabel;
+    return `${current.length} selected`;
+  })();
 
   const getDropdownPosition = () => {
     const dropdown = dropdownRef.current;
@@ -43,7 +78,12 @@ const CustomDropdown = ({
   const dropdownPosition = getDropdownPosition();
 
   // Show all options, including those with activated === 0
-  const filteredOptions = options;
+  const filteredOptions = isMulti
+    ? [{ id: '', group: allLabel }, ...options]
+    : options;
+  const selectedMultiIds = new Set(
+    (Array.isArray(selectedValues) ? selectedValues : []).map((item) => String(item.id))
+  );
 
   return (
     <div className="custom-dropdown" ref={dropdownRef}>
@@ -59,7 +99,7 @@ const CustomDropdown = ({
           </div>
         ) : (
           <div className="selected-label">
-            {selectedOption?.group || 'Select an option'}
+            {isMulti ? multiLabel : selectedOption?.group || 'Select an option'}
           </div>
         )}
         <img
@@ -79,6 +119,12 @@ const CustomDropdown = ({
                     ? 'team-not-assigned'
                     : option.team_assigned === 1
                     ? 'team-assigned'
+                    : ''
+                } ${
+                  isMulti &&
+                  ((!option.id && !selectedMultiIds.size) ||
+                    selectedMultiIds.has(String(option.id)))
+                    ? 'option-selected'
                     : ''
                 }`}
                 onClick={() => handleOptionSelect(option)}

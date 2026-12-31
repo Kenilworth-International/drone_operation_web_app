@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { FaArrowLeft, FaSyncAlt } from 'react-icons/fa';
 import { withCurrentWingSearch } from '../../../config/wingRouteGuard';
 import { useGetFinanceDashboardDetailQuery } from '../../../api/services NodeJs/financeDashboardApi';
+import DateBasisToggle, { DateBasisUnsupported, dateBasisFromSearch, dateBasisLabel } from './DateBasisToggle';
 import '../../../styles/financeDashboard.css';
 
 const METRIC_TONES = {
@@ -32,19 +33,28 @@ export default function FinanceDashboardDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const { metric: metricParam } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const basis = dateBasisFromSearch(searchParams.toString());
   const month = searchParams.get('month') || '';
   const metric = String(metricParam || '').toLowerCase();
 
   const { data, isLoading, isFetching, refetch, error } = useGetFinanceDashboardDetailQuery(
-    { month: month || null, metric },
+    { month: month || null, metric, date_basis: basis },
     { skip: !metric }
   );
+
+  const switching = isFetching && Boolean(data?.date_basis) && data.date_basis !== basis;
+  const changeBasis = (next) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('basis', next);
+    setSearchParams(params, { replace: true });
+  };
 
   const goBack = () => {
     const base = withCurrentWingSearch('/home/finance/dashboard', location.search);
     const params = new URLSearchParams(String(base.search || '').replace(/^\?/, ''));
     if (month) params.set('month', month);
+    params.set('basis', basis);
     const q = params.toString();
     navigate(`${base.pathname}${q ? `?${q}` : ''}`);
   };
@@ -82,11 +92,12 @@ export default function FinanceDashboardDetail() {
             <h1>{data?.title || 'KPI detail'}</h1>
             <p>
               {data?.month_label || month || 'Selected month'}
-              {data?.description ? ` · ${data.description}` : ''}
+              {!switching && data?.description ? ` · ${data.description}` : ''}
             </p>
           </div>
         </div>
         <div className="fd-top-controls">
+          <DateBasisToggle value={basis} onChange={changeBasis} />
           <button
             type="button"
             className="fd-refresh"
@@ -106,7 +117,9 @@ export default function FinanceDashboardDetail() {
         </div>
       ) : null}
 
-      {isLoading && !data ? (
+      <DateBasisUnsupported data={data} />
+
+      {(isLoading && !data) || switching ? (
         <div className="fd-loading">
           <CircularProgress size={22} />
           <span>Loading…</span>
@@ -148,6 +161,7 @@ export default function FinanceDashboardDetail() {
                 <h2>Breakdown</h2>
                 <p>
                   {rows.length} row{rows.length === 1 ? '' : 's'} for {data.month_label || month}
+                  {data.date_basis ? ` · ${dateBasisLabel(data.date_basis)}` : ''}
                 </p>
               </div>
             </div>

@@ -29,6 +29,7 @@ import {
   useGetFinanceDashboardDetailQuery,
   useGetFinanceDashboardSummaryQuery,
 } from '../../../api/services NodeJs/financeDashboardApi';
+import DateBasisToggle, { DateBasisUnsupported, dateBasisFromSearch, dateBasisLabel } from './DateBasisToggle';
 import '../../../styles/financeDashboard.css';
 
 const CATEGORY_COLORS = {
@@ -45,10 +46,11 @@ function currentMonthKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function recentMonthOptions(count = 18) {
+// Starts one month ahead: pre-invoices are issued for next month's plan.
+function recentMonthOptions(count = 19) {
   const now = new Date();
   return Array.from({ length: count }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const d = new Date(now.getFullYear(), now.getMonth() + 1 - i, 1);
     return {
       value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
       label: d.toLocaleDateString(undefined, { year: 'numeric', month: 'long' }),
@@ -80,17 +82,18 @@ function fmtMoneyExact(value) {
   })}`;
 }
 
-function buildKpiDetailHref(metric, month, currentSearch) {
+function buildKpiDetailHref(metric, month, basis, currentSearch) {
   const pathname = `/home/finance/dashboard/detail/${metric}`;
   const base = withCurrentWingSearch(pathname, currentSearch);
   const params = new URLSearchParams(String(base.search || '').replace(/^\?/, ''));
   if (month) params.set('month', month);
+  params.set('basis', basis);
   const q = params.toString();
   return `${base.pathname}${q ? `?${q}` : ''}`;
 }
 
-function openKpiDetail(metric, month, currentSearch, navigate) {
-  navigate(buildKpiDetailHref(metric, month, currentSearch));
+function openKpiDetail(metric, month, basis, currentSearch, navigate) {
+  navigate(buildKpiDetailHref(metric, month, basis, currentSearch));
 }
 
 function KpiCard({ tone, icon: Icon, label, value, meta, onOpen }) {
@@ -117,9 +120,9 @@ function KpiCard({ tone, icon: Icon, label, value, meta, onOpen }) {
   );
 }
 
-function CategoryDetailModal({ month, category, onClose }) {
+function CategoryDetailModal({ month, basis, category, onClose }) {
   const { data, isLoading, error } = useGetFinanceDashboardDetailQuery(
-    { month, metric: 'category', category },
+    { month, metric: 'category', category, date_basis: basis },
     { skip: !category }
   );
 
@@ -235,11 +238,18 @@ export default function FinanceDashboard() {
     return /^\d{4}-\d{2}$/.test(fromUrl || '') ? fromUrl : currentMonthKey();
   });
   const monthOptions = useMemo(() => recentMonthOptions(), []);
+  const [basis, setBasis] = useState(() => dateBasisFromSearch(location.search));
 
-  const { data, isLoading, isFetching, refetch, error } = useGetFinanceDashboardSummaryQuery({ month });
+  const { data, isLoading, isFetching, refetch, error } = useGetFinanceDashboardSummaryQuery({
+    month,
+    date_basis: basis,
+  });
+  // Don't show one view's figures under the other view's label while switching.
+  const switching = isFetching && Boolean(data?.date_basis) && data.date_basis !== basis;
+  const view = data?.date_basis;
   const [categoryPopup, setCategoryPopup] = useState(null);
 
-  const openMetric = (metric) => openKpiDetail(metric, month, location.search, navigate);
+  const openMetric = (metric) => openKpiDetail(metric, month, basis, location.search, navigate);
   const openCategoryPopup = (categoryKey) => {
     if (!categoryKey) return;
     setCategoryPopup(categoryKey);
@@ -283,10 +293,15 @@ export default function FinanceDashboard() {
           <p className="fd-eyebrow">Finance</p>
           <h1>Financial Dashboard</h1>
           <p>
-            Billed for P&amp;L · Paid for cash · Invoices pre/post
+            {view === 'actual'
+              ? 'By actual date · when invoices were issued and payments made'
+              : view === 'scheduled'
+                ? 'By scheduled date · the plan or billing month each amount is for'
+                : <>Billed for P&amp;L · Paid for cash · Invoices pre/post</>}
           </p>
         </div>
         <div className="fd-top-controls">
+          <DateBasisToggle value={basis} onChange={setBasis} />
           <label className="fd-month-field" htmlFor="fd-month">
             <span>Month</span>
             <select id="fd-month" value={month} onChange={(e) => setMonth(e.target.value)}>
@@ -317,7 +332,9 @@ export default function FinanceDashboard() {
         </div>
       ) : null}
 
-      {isLoading && !data ? (
+      <DateBasisUnsupported data={data} />
+
+      {(isLoading && !data) || switching ? (
         <div className="fd-loading">
           <CircularProgress size={22} />
           <span>Loading…</span>
@@ -338,7 +355,7 @@ export default function FinanceDashboard() {
               icon={FaFileInvoiceDollar}
               label="Revenue collected"
               value={fmtMoney(kpis.revenue_collected)}
-              meta={`${kpis.invoice_payments || 0} payments · cash received`}
+              meta={`${kpis.invoice_payments || 0} payments · ${view === 'scheduled' ? 'for this month’s invoices' : 'cash received'}`}
               onOpen={() => openMetric('revenue_collected')}
             />
             <KpiCard
@@ -346,7 +363,7 @@ export default function FinanceDashboard() {
               icon={FaChartLine}
               label="Expenses billed"
               value={fmtMoney(kpis.expenses_billed)}
-              meta="By activity / obligation month"
+              meta={view === 'actual' ? 'By the month bills were raised' : 'By activity / obligation month'}
               onOpen={() => openMetric('expenses_billed')}
             />
             <KpiCard
@@ -354,7 +371,7 @@ export default function FinanceDashboard() {
               icon={FaMoneyBillWave}
               label="Expenses paid"
               value={fmtMoney(kpis.expenses_paid)}
-              meta="By cash settlement month"
+              meta={view === 'scheduled' ? 'Paid against this month’s expenses' : 'By cash settlement month'}
               onOpen={() => openMetric('expenses_paid')}
             />
             <KpiCard
@@ -372,7 +389,7 @@ export default function FinanceDashboard() {
               <div className="fd-card-head">
                 <div>
                   <h2>Revenue vs expenses</h2>
-                  <p>Last 6 months · billed for P&amp;L, paid for cash</p>
+                  <p>Last 6 months · {view ? dateBasisLabel(view).toLowerCase() : 'billed for P&L, paid for cash'}</p>
                 </div>
               </div>
               <div className="fd-chart">
@@ -488,7 +505,13 @@ export default function FinanceDashboard() {
                 <div>
                   <h2>Billed vs paid by category</h2>
                   <p>
-                    Example: Sept fuel paid on Oct 2 counts as <em>billed in Sept</em>, <em>paid in Oct</em>
+                    {view === 'actual' ? (
+                      <>Example: Sept fuel paid on Oct 2 counts as <em>paid in Oct</em></>
+                    ) : view === 'scheduled' ? (
+                      <>Example: Sept fuel paid on Oct 2 counts as <em>billed and paid for Sept</em></>
+                    ) : (
+                      <>Example: Sept fuel paid on Oct 2 counts as <em>billed in Sept</em>, <em>paid in Oct</em></>
+                    )}
                     {' · '}
                     Click a bar for record dates
                   </p>
@@ -574,7 +597,7 @@ export default function FinanceDashboard() {
             <div className="fd-card-head">
               <div>
                 <h2>Category detail</h2>
-                <p>Compare billed obligation vs cash paid for {data?.month_label || month}</p>
+                <p>Compare billed obligation vs cash paid for {data?.month_label || month}{view ? ` · ${dateBasisLabel(view)}` : ''}</p>
               </div>
             </div>
             <div className="fd-table-wrap">
@@ -636,6 +659,7 @@ export default function FinanceDashboard() {
       {categoryPopup ? (
         <CategoryDetailModal
           month={month}
+          basis={basis}
           category={categoryPopup}
           onClose={() => setCategoryPopup(null)}
         />

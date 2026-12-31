@@ -90,13 +90,19 @@ export function appendFuelSurchargeLines(
   const result = [];
   for (const line of baseLines) {
     result.push(line);
-    if (line.mission_type !== 'Spray' || !(Number(line.qty) > 0)) continue;
+    // Credit-note estate lines can be negative when that estate was over-covered.
+    if (line.mission_type !== 'Spray' || Math.abs(Number(line.qty) || 0) < 0.009) continue;
 
     const qty = round2(line.qty);
     const estateName = String(line.estate_name || '').trim() || 'Estate';
+    const billedMatch = String(line.description || '').match(
+      /billed [\d.,]+ − completed [\d.,]+(?: · over by [\d.,]+ Ha)?/
+    );
     result.push({
       activity: `Service: Spraying - ${estateName} Fuel surcharge`,
-      description: String(line.description || '').replace(/\(Hectare\)$/i, ' Fuel surcharge'),
+      description: billedMatch
+        ? `Fuel surcharge · ${billedMatch[0]}`
+        : String(line.description || '').replace(/\(Hectare\)$/i, ' Fuel surcharge'),
       qty,
       // Fuel surcharge reuses spray Ha — never carry plan_count (would double-count plans).
       plan_count: null,
@@ -107,6 +113,8 @@ export function appendFuelSurchargeLines(
       line_type: 'fuel_surcharge',
       parent_mission_type: 'Spray',
       estate_id: line.estate_id,
+      estate_name: estateName,
+      date: line.date || null,
       fuel_price: price,
       fuel_base_price: Number(baseFuelPrice),
       fuel_liters_per_ha: Number(litersPerHa),

@@ -13,6 +13,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import DownloadIcon from '@mui/icons-material/Download';
+import { downloadRemoteFile, filenameFromUrl, resolveMediaFetchUrl } from '../utils/downloadRemoteFile';
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 5;
@@ -25,12 +27,14 @@ function clampZoom(value) {
 /**
  * Image lightbox with zoom (+ / −), mouse wheel, and drag-to-pan when zoomed.
  */
+
 export default function ZoomableImageDialog({
   open,
   src,
   title = 'Image',
   alt = 'Preview',
   onClose,
+  downloadName,
 }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -116,6 +120,8 @@ export default function ZoomableImageDialog({
   };
 
   const zoomLabel = `${Math.round(zoom * 100)}%`;
+  const displaySrc = resolveMediaFetchUrl(src);
+  const handleDownload = () => downloadRemoteFile(src, downloadName || filenameFromUrl(src));
 
   return (
     <Dialog
@@ -191,6 +197,19 @@ export default function ZoomableImageDialog({
               </IconButton>
             </span>
           </Tooltip>
+          {src ? (
+            <Tooltip title="Download image">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={handleDownload}
+                  aria-label="Download image"
+                >
+                  <DownloadIcon fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          ) : null}
         </Box>
       </DialogTitle>
       <DialogContent dividers sx={{ p: 0, bgcolor: '#0f172a0a' }}>
@@ -214,10 +233,10 @@ export default function ZoomableImageDialog({
           onPointerCancel={onPointerUp}
           onDoubleClick={() => (zoom > 1 ? resetView() : zoomBy(ZOOM_STEP))}
         >
-          {src ? (
+          {displaySrc ? (
             <Box
               component="img"
-              src={src}
+              src={displaySrc}
               alt={alt}
               draggable={false}
               sx={{
@@ -248,6 +267,14 @@ export default function ZoomableImageDialog({
         </Typography>
       </DialogContent>
       <DialogActions>
+        {src ? (
+          <Button
+            startIcon={<DownloadIcon />}
+            onClick={handleDownload}
+          >
+            Download
+          </Button>
+        ) : null}
         <Button ref={closeBtnRef} onClick={onClose} autoFocus>
           Close
         </Button>

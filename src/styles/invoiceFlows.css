@@ -1655,8 +1655,8 @@
   gap: 14px 18px;
   align-items: start;
   min-width: 0;
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
+  min-height: auto;
 }
 
 .inv-create-layout__main {
@@ -1771,6 +1771,8 @@
   overflow: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
+  margin-top: 14px;
+  flex: 0 0 auto;
 }
 
 .inv-create-table-wrap .plantation-invoice-preview-table {

@@ -34,8 +34,6 @@ import '../../../styles/bookingsCalender.css';
 import '../../../styles/updateservices.css';
 
 const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const ALL_PLANTATIONS = { id: '', group: 'All plantations' };
-const ALL_ESTATES = { id: '', group: 'All estates' };
 const ALL_MISSIONS = { id: '', group: 'All missions' };
 const ALL_CROPS = { id: '', group: 'All crops' };
 
@@ -48,13 +46,30 @@ function resolvePlantationId(item, estatePlantationMap) {
   return mapped != null ? Number(mapped) : null;
 }
 
-function itemMatchesFilters(item, filters, estatePlantationMap) {
-  const { plantationId, estateId, missionTypeId, cropTypeId } = filters;
-  if (plantationId) {
-    const pid = resolvePlantationId(item, estatePlantationMap);
-    if (Number(pid) !== Number(plantationId)) return false;
+function resolveRegionId(item, estateRegionMap) {
+  if (item?.regionId != null && item.regionId !== '') {
+    return Number(item.regionId);
   }
-  if (estateId && Number(item.estateId) !== Number(estateId)) return false;
+  if (item?.estateId == null) return null;
+  const mapped = estateRegionMap.get(Number(item.estateId));
+  return mapped != null ? Number(mapped) : null;
+}
+
+function idSet(ids) {
+  return new Set((ids || []).map((id) => String(id)));
+}
+
+function itemMatchesFilters(item, filters, estatePlantationMap, estateRegionMap) {
+  const { plantationIds, regionIds, estateIds, missionTypeId, cropTypeId } = filters;
+  if (plantationIds?.length) {
+    const pid = resolvePlantationId(item, estatePlantationMap);
+    if (pid == null || !idSet(plantationIds).has(String(pid))) return false;
+  }
+  if (regionIds?.length) {
+    const rid = resolveRegionId(item, estateRegionMap);
+    if (rid == null || !idSet(regionIds).has(String(rid))) return false;
+  }
+  if (estateIds?.length && !idSet(estateIds).has(String(item.estateId))) return false;
   if (missionTypeId) {
     const m = String(missionTypeId).toLowerCase();
     if (String(item.missionTypeId || '').toLowerCase() !== m) return false;
@@ -65,7 +80,11 @@ function itemMatchesFilters(item, filters, estatePlantationMap) {
 
 function hasActiveFilters(filters) {
   return Boolean(
-    filters.plantationId || filters.estateId || filters.missionTypeId || filters.cropTypeId
+    (filters.plantationIds && filters.plantationIds.length) ||
+      (filters.regionIds && filters.regionIds.length) ||
+      (filters.estateIds && filters.estateIds.length) ||
+      filters.missionTypeId ||
+      filters.cropTypeId
   );
 }
 
@@ -104,8 +123,9 @@ export default function AcceptMonthlyPlansBoard({
   const yearMonth = format(currentMonth, 'yyyy-MM');
   const dateBounds = useMemo(() => monthDateBounds(yearMonth), [yearMonth]);
 
-  const [filterPlantation, setFilterPlantation] = useState(null);
-  const [filterEstate, setFilterEstate] = useState(null);
+  const [filterPlantationIds, setFilterPlantationIds] = useState([]);
+  const [filterRegionIds, setFilterRegionIds] = useState([]);
+  const [filterEstateIds, setFilterEstateIds] = useState([]);
   const [filterMission, setFilterMission] = useState(null);
   const [filterCrop, setFilterCrop] = useState(null);
   const [selectedSlots, setSelectedSlots] = useState(() => new Set());
@@ -124,14 +144,24 @@ export default function AcceptMonthlyPlansBoard({
     return map;
   }, [estates]);
 
+  const estateRegionMap = useMemo(() => {
+    const map = new Map();
+    for (const estate of estates) {
+      if (estate?.id == null) continue;
+      map.set(Number(estate.id), estate.region != null ? Number(estate.region) : null);
+    }
+    return map;
+  }, [estates]);
+
   const filters = useMemo(
     () => ({
-      plantationId: filterPlantation?.id ?? null,
-      estateId: filterEstate?.id ?? null,
+      plantationIds: filterPlantationIds,
+      regionIds: filterRegionIds,
+      estateIds: filterEstateIds,
       missionTypeId: filterMission?.id ?? null,
       cropTypeId: filterCrop?.id ?? null,
     }),
-    [filterPlantation, filterEstate, filterMission, filterCrop]
+    [filterPlantationIds, filterRegionIds, filterEstateIds, filterMission, filterCrop]
   );
 
   const filtersActive = hasActiveFilters(filters);
@@ -344,12 +374,12 @@ export default function AcceptMonthlyPlansBoard({
   const selectAllFiltered = useCallback(() => {
     const next = new Set();
     for (const slot of pendingSlots) {
-      if (!filtersActive || itemMatchesFilters(slot, filters, estatePlantationMap)) {
+      if (!filtersActive || itemMatchesFilters(slot, filters, estatePlantationMap, estateRegionMap)) {
         next.add(slot.slotKey);
       }
     }
     setSelectedSlots(next);
-  }, [pendingSlots, filters, filtersActive, estatePlantationMap]);
+  }, [pendingSlots, filters, filtersActive, estatePlantationMap, estateRegionMap]);
 
   const clearSelection = useCallback(() => setSelectedSlots(new Set()), []);
 
@@ -447,12 +477,54 @@ export default function AcceptMonthlyPlansBoard({
     );
   }, [estates]);
 
+  const plantationScopedEstates = useMemo(() => {
+    if (!filterPlantationIds.length) return estates;
+    const selected = idSet(filterPlantationIds);
+    return estates.filter((e) => selected.has(String(e.plantation)));
+  }, [estates, filterPlantationIds]);
+
+  const regionOptions = useMemo(() => {
+    const byId = new Map();
+    for (const estate of plantationScopedEstates) {
+      const id = estate?.region;
+      if (id == null || id === '' || byId.has(Number(id))) continue;
+      byId.set(Number(id), {
+        id: Number(id),
+        group: estate.region_name || `Region #${id}`,
+      });
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      String(a.group).localeCompare(String(b.group))
+    );
+  }, [plantationScopedEstates]);
+
   const estateOptions = useMemo(() => {
-    const list = filterPlantation?.id
-      ? estates.filter((e) => Number(e.plantation) === Number(filterPlantation.id))
-      : estates;
-    return list.map((e) => ({ id: e.id, group: e.estate }));
-  }, [estates, filterPlantation]);
+    const regionSet = idSet(filterRegionIds);
+    const list = filterRegionIds.length
+      ? plantationScopedEstates.filter((e) => regionSet.has(String(e.region)))
+      : plantationScopedEstates;
+    return list
+      .map((e) => ({
+        id: e.id,
+        group: e.region_name ? `${e.estate} · ${e.region_name}` : e.estate,
+      }))
+      .sort((a, b) => String(a.group).localeCompare(String(b.group)));
+  }, [plantationScopedEstates, filterRegionIds]);
+
+  const selectedPlantationOptions = useMemo(() => {
+    const selected = idSet(filterPlantationIds);
+    return plantationOptions.filter((opt) => selected.has(String(opt.id)));
+  }, [plantationOptions, filterPlantationIds]);
+
+  const selectedRegionOptions = useMemo(() => {
+    const selected = idSet(filterRegionIds);
+    return regionOptions.filter((opt) => selected.has(String(opt.id)));
+  }, [regionOptions, filterRegionIds]);
+
+  const selectedEstateOptions = useMemo(() => {
+    const selected = idSet(filterEstateIds);
+    return estateOptions.filter((opt) => selected.has(String(opt.id)));
+  }, [estateOptions, filterEstateIds]);
 
   const missionOptions = useMemo(
     () =>
@@ -470,7 +542,7 @@ export default function AcceptMonthlyPlansBoard({
 
   const planCounts = useMemo(() => {
     const match = (item) =>
-      !filtersActive || itemMatchesFilters(item, filters, estatePlantationMap);
+      !filtersActive || itemMatchesFilters(item, filters, estatePlantationMap, estateRegionMap);
     const existing = existingPlans.filter(match).length;
     const pending = openRequestSlots.filter(
       (slot) => slot.slotStatus === 'pending' && match(slot)
@@ -490,6 +562,7 @@ export default function AcceptMonthlyPlansBoard({
     filters,
     filtersActive,
     estatePlantationMap,
+    estateRegionMap,
   ]);
 
   if (isLoading && !board) {
@@ -526,27 +599,55 @@ export default function AcceptMonthlyPlansBoard({
         <div className="mission-type-controls accept-monthly-inline-filter">
           <label htmlFor="accept-filter-plantation">Plantation</label>
           <CustomDropdown
-            options={[ALL_PLANTATIONS, ...plantationOptions]}
-            onSelect={(val) => {
-              const next = val?.id ? val : null;
-              setFilterPlantation(next);
-              if (
-                next?.id &&
-                filterEstate?.id &&
-                Number(estatePlantationMap.get(Number(filterEstate.id))) !== Number(next.id)
-              ) {
-                setFilterEstate(null);
-              }
+            isMulti
+            options={plantationOptions}
+            selectedValues={selectedPlantationOptions}
+            allLabel="All plantations"
+            onSelect={(vals) => {
+              const ids = (vals || []).map((opt) => opt.id);
+              setFilterPlantationIds(ids);
+              if (!ids.length) return;
+              const allowedPlantations = idSet(ids);
+              const allowedRegions = new Set(
+                estates
+                  .filter((e) => allowedPlantations.has(String(e.plantation)))
+                  .map((e) => String(e.region))
+              );
+              setFilterRegionIds((prev) => prev.filter((regionId) => allowedRegions.has(String(regionId))));
+              setFilterEstateIds((prev) =>
+                prev.filter((estateId) =>
+                  allowedPlantations.has(String(estatePlantationMap.get(Number(estateId))))
+                )
+              );
             }}
-            selectedValue={filterPlantation || ALL_PLANTATIONS}
+          />
+        </div>
+        <div className="mission-type-controls accept-monthly-inline-filter">
+          <label htmlFor="accept-filter-region">Region</label>
+          <CustomDropdown
+            isMulti
+            options={regionOptions}
+            selectedValues={selectedRegionOptions}
+            allLabel="All regions"
+            onSelect={(vals) => {
+              const ids = (vals || []).map((opt) => opt.id);
+              setFilterRegionIds(ids);
+              if (!ids.length) return;
+              const allowed = idSet(ids);
+              setFilterEstateIds((prev) =>
+                prev.filter((estateId) => allowed.has(String(estateRegionMap.get(Number(estateId)))))
+              );
+            }}
           />
         </div>
         <div className="mission-type-controls accept-monthly-inline-filter">
           <label htmlFor="accept-filter-estate">Estate</label>
           <CustomDropdown
-            options={[ALL_ESTATES, ...estateOptions]}
-            onSelect={(val) => setFilterEstate(val?.id ? val : null)}
-            selectedValue={filterEstate || ALL_ESTATES}
+            isMulti
+            options={estateOptions}
+            selectedValues={selectedEstateOptions}
+            allLabel="All estates"
+            onSelect={(vals) => setFilterEstateIds((vals || []).map((opt) => opt.id))}
           />
         </div>
         <div className="mission-type-controls accept-monthly-inline-filter">
@@ -669,12 +770,12 @@ export default function AcceptMonthlyPlansBoard({
                 const slotsRaw = sortSlotsForCellDisplay(slotsByDate.get(dateKey) || []);
                 const existing = filtersActive
                   ? existingRaw.filter((plan) =>
-                      itemMatchesFilters(plan, filters, estatePlantationMap)
+                      itemMatchesFilters(plan, filters, estatePlantationMap, estateRegionMap)
                     )
                   : existingRaw;
                 const slots = filtersActive
                   ? slotsRaw.filter((slot) =>
-                      itemMatchesFilters(slot, filters, estatePlantationMap)
+                      itemMatchesFilters(slot, filters, estatePlantationMap, estateRegionMap)
                     )
                   : slotsRaw;
                 const holidayMeta = holidayMetaByDate[dateKey];
@@ -726,7 +827,7 @@ export default function AcceptMonthlyPlansBoard({
                       {slots.map((slot) => {
                         const isSelected = selectedSlots.has(slot.slotKey);
                         const isPending = slot.slotStatus === 'pending';
-                        const matches = itemMatchesFilters(slot, filters, estatePlantationMap);
+                        const matches = itemMatchesFilters(slot, filters, estatePlantationMap, estateRegionMap);
                         const cls = [
                           'booking-calender-task',
                           'accept-monthly-task-requested',

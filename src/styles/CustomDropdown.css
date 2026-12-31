@@ -98,9 +98,14 @@
   font-size: 14px; /* Slightly smaller item font */
 }
 
-.option:hover {
+.option:hover,
+.option.option-selected {
   background-color: #e6f7ff;
   color: #004B71;
+}
+
+.option.option-selected {
+  font-weight: 600;
 }
 
 /* Align text properly inside the dropdown */

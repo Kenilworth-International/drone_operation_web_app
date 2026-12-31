@@ -25,12 +25,14 @@ import {
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import ImageIcon from '@mui/icons-material/Image';
+import DownloadIcon from '@mui/icons-material/Download';
 import {
   useGetPendingGeneratorFuelApprovalsQuery,
   useGetGeneratorFuelApprovalsHistoryQuery,
   useDecideGeneratorFuelApprovalMutation,
 } from '../../../api/services NodeJs/generatorFuelApprovalsApi';
 import ZoomableImageDialog from '../../../components/ZoomableImageDialog';
+import { downloadRemoteFile, filenameFromUrl } from '../../../utils/downloadRemoteFile';
 import GeneratorFuelReport from './GeneratorFuelReport';
 
 const formatDate = (value) => {
@@ -215,38 +217,86 @@ const GeneratorFuelApprovals = ({ embedded = false }) => {
                       </TableCell>
                       <TableCell align="center">
                         {row.bill_image_url ? (
-                          <Tooltip title="View bill">
-                            <Button
-                              size="small"
-                              startIcon={<ImageIcon />}
-                              onClick={(e) => {
-                                e.currentTarget.blur();
-                                setImagePreview(row.bill_image_url);
-                              }}
-                              sx={{ textTransform: 'none' }}
-                            >
-                              View
-                            </Button>
-                          </Tooltip>
+                          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+                            <Tooltip title="View bill">
+                              <Button
+                                size="small"
+                                startIcon={<ImageIcon />}
+                                onClick={(e) => {
+                                  e.currentTarget.blur();
+                                  setImagePreview({
+                                    url: row.bill_image_url,
+                                    title: 'Fuel Bill',
+                                    downloadName: filenameFromUrl(row.bill_image_url, `generator-fuel-bill-${row.id}.jpg`),
+                                  });
+                                }}
+                                sx={{ textTransform: 'none' }}
+                              >
+                                View
+                              </Button>
+                            </Tooltip>
+                            <Tooltip title="Download bill">
+                              <Button
+                                size="small"
+                                startIcon={<DownloadIcon />}
+                                onClick={() =>
+                                  downloadRemoteFile(
+                                    row.bill_image_url,
+                                    filenameFromUrl(row.bill_image_url, `generator-fuel-bill-${row.id}.jpg`)
+                                  )
+                                }
+                                sx={{ textTransform: 'none', minWidth: 0 }}
+                              >
+                                Download
+                              </Button>
+                            </Tooltip>
+                          </Box>
                         ) : (
                           <span style={{ color: '#aab4be' }}>-</span>
                         )}
                       </TableCell>
                       <TableCell align="center">
                         {row.bank_slip_image_url ? (
-                          <Tooltip title="View bank slip">
-                            <Button
-                              size="small"
-                              startIcon={<ImageIcon />}
-                              onClick={(e) => {
-                                e.currentTarget.blur();
-                                setImagePreview(row.bank_slip_image_url);
-                              }}
-                              sx={{ textTransform: 'none' }}
-                            >
-                              View
-                            </Button>
-                          </Tooltip>
+                          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+                            <Tooltip title="View bank slip">
+                              <Button
+                                size="small"
+                                startIcon={<ImageIcon />}
+                                onClick={(e) => {
+                                  e.currentTarget.blur();
+                                  setImagePreview({
+                                    url: row.bank_slip_image_url,
+                                    title: 'Bank Slip',
+                                    downloadName: filenameFromUrl(
+                                      row.bank_slip_image_url,
+                                      `generator-fuel-bank-slip-${row.id}.jpg`
+                                    ),
+                                  });
+                                }}
+                                sx={{ textTransform: 'none' }}
+                              >
+                                View
+                              </Button>
+                            </Tooltip>
+                            <Tooltip title="Download bank slip">
+                              <Button
+                                size="small"
+                                startIcon={<DownloadIcon />}
+                                onClick={() =>
+                                  downloadRemoteFile(
+                                    row.bank_slip_image_url,
+                                    filenameFromUrl(
+                                      row.bank_slip_image_url,
+                                      `generator-fuel-bank-slip-${row.id}.jpg`
+                                    )
+                                  )
+                                }
+                                sx={{ textTransform: 'none', minWidth: 0 }}
+                              >
+                                Download
+                              </Button>
+                            </Tooltip>
+                          </Box>
                         ) : (
                           <span style={{ color: '#aab4be' }}>-</span>
                         )}
@@ -355,9 +405,10 @@ const GeneratorFuelApprovals = ({ embedded = false }) => {
 
       <ZoomableImageDialog
         open={!!imagePreview}
-        src={imagePreview}
-        title="Fuel Bill"
-        alt="Fuel bill"
+        src={imagePreview?.url || imagePreview}
+        title={imagePreview?.title || 'Fuel Bill'}
+        alt={imagePreview?.title || 'Fuel bill'}
+        downloadName={imagePreview?.downloadName}
         onClose={() => setImagePreview(null)}
       />
 
