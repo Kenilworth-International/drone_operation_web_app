@@ -666,7 +666,32 @@ export const plantationDashboardApi = baseApi.injectEndpoints({
           {},
           {}
         );
-        return result;
+        const message = String(result?.error?.data?.message || result?.error?.message || '');
+        const blockedByOldMonthRule = /only allowed within next month|only next-month plans/i.test(message);
+        if (!blockedByOldMonthRule) return result;
+
+        const fallback = await nodeBackendBaseQuery(
+          {
+            url: '/api/pilot-assignment/plans/reschedule',
+            method: 'POST',
+            body: { plan_id: planId, pickedDate },
+          },
+          {},
+          {}
+        );
+        if (fallback.error) return fallback;
+        const body = fallback.data?.data ?? fallback.data ?? {};
+        return {
+          data: {
+            status: true,
+            data: {
+              planId,
+              previousPickedDate: body.previousDate || body.previousPickedDate || null,
+              pickedDate: body.pickedDate || pickedDate,
+              unchanged: false,
+            },
+          },
+        };
       },
       invalidatesTags: ['PlantationMonthlyPlanRequests', 'Plans', 'Calendar'],
     }),

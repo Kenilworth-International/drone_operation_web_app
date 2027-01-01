@@ -253,11 +253,13 @@ export default function AcceptMonthlyPlansBoard({
     });
   }, []);
 
-  const planCanReschedule = (plan) =>
-    Boolean(plan) && plan.canReschedule !== false && Number(plan.managerApproval) !== 1;
+  const planManagerApproved = (plan) =>
+    Number(plan?.managerApproval ?? plan?.manager_approval) === 1;
 
-  const planCanRevise = (plan) =>
-    Boolean(plan) && plan.canRevise !== false && Boolean(plan.requestId) && Number(plan.managerApproval) !== 1;
+  const planCanReschedule = (plan) =>
+    Boolean(plan) && plan.canReschedule !== false && !planManagerApproved(plan);
+
+  const planCanRevise = (plan) => Boolean(plan) && !planManagerApproved(plan);
 
   const openChangeDateForSlot = useCallback(
     (slot) => {
@@ -278,7 +280,7 @@ export default function AcceptMonthlyPlansBoard({
       pickedDate: plan.pickedDate,
       estateName: plan.estateName,
       missionLabel: plan.missionTypeId || 'plan',
-      managerApproval: Number(plan.managerApproval) === 1,
+      managerApproval: planManagerApproved(plan),
     });
     setChangeDateValue(plan.pickedDate || '');
   }, []);
@@ -395,7 +397,7 @@ export default function AcceptMonthlyPlansBoard({
     if (!reviseTarget) return;
     if (!planCanRevise(reviseTarget)) {
       toast.error(
-        Number(reviseTarget.managerApproval) === 1
+        planManagerApproved(reviseTarget)
           ? 'Manager already approved this plan, so it cannot be revised.'
           : 'This plan cannot be revised from Accept bookings.',
         { position: 'top-center' }
@@ -853,7 +855,7 @@ export default function AcceptMonthlyPlansBoard({
                     ) : null}
                     <div className="booking-calender-tasks accept-monthly-tasks">
                       {existing.map((plan) => {
-                        const planTitle = Number(plan.managerApproval) === 1
+                        const planTitle = planManagerApproved(plan)
                           ? `Existing plan #${plan.id} · ${plan.pickedDate} · Manager approved`
                           : `Existing plan #${plan.id} · ${plan.pickedDate} · Right-click to change date or revise`;
                         return (
@@ -951,11 +953,9 @@ export default function AcceptMonthlyPlansBoard({
               role="menuitem"
               disabled={!planCanRevise(contextMenu.target.plan)}
               title={
-                Number(contextMenu.target.plan?.managerApproval) === 1
+                planManagerApproved(contextMenu.target.plan)
                   ? 'Manager already approved this plan'
-                  : !contextMenu.target.plan?.requestId
-                    ? 'Only plans accepted from a monthly request can be revised'
-                    : 'Deactivate this plan and send it back to pending'
+                  : 'Deactivate this plan and send it back to pending'
               }
               onClick={() => openReviseForPlan(contextMenu.target.plan)}
             >
