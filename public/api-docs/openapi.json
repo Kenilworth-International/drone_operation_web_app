@@ -3,7 +3,7 @@
   "info": {
     "title": "DSMS API",
     "version": "6.0.0",
-    "description": "Drone Services Management System — unified Node.js REST API.\n\n- **Total endpoints:** 1031\n- **Route files:** 87\n- **Schema overlays applied:** 330\n- **Generated:** 2026-12-31T08:24:51.705Z\n\n**Authentication:** All protected endpoints require `Authorization: Bearer <token>`.\nObtain a token via `POST /api/public/login/verify-otp` (mobile apps and web HR support). OTP bypass test mobiles use `POST /api/public/login/hr-dev` after `POST /api/public/app-version/check`."
+    "description": "Drone Services Management System — unified Node.js REST API.\n\n- **Total endpoints:** 1033\n- **Route files:** 87\n- **Schema overlays applied:** 331\n- **Generated:** 2027-01-01T06:43:48.076Z\n\n**Authentication:** All protected endpoints require `Authorization: Bearer <token>`.\nObtain a token via `POST /api/public/login/verify-otp` (mobile apps and web HR support). OTP bypass test mobiles use `POST /api/public/login/hr-dev` after `POST /api/public/app-version/check`."
   },
   "servers": [
     {
@@ -22678,6 +22678,60 @@
         ]
       }
     },
+    "/api/plantation-monthly-plan-requests/revise-accepted-plan": {
+      "post": {
+        "summary": "Revise accepted monthly plan",
+        "description": "Deactivate an accepted monthly-request plan with reason 10 and return the slot to pending. Re-accepting reactivates the same plan. Blocked when the manager has already approved.",
+        "tags": [
+          "Plantation Monthly Plans"
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan revised back to pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/plantation-monthly-plan-requests/bulk-approve": {
       "post": {
         "summary": "Bulk Approve",
@@ -36088,6 +36142,48 @@
     "/api/plantation-invoices/{id}/void": {
       "post": {
         "summary": "Void",
+        "description": "Module: Plantation Invoices",
+        "tags": [
+          "Plantation Invoices"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized — missing or invalid Bearer token"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "422": {
+            "description": "Validation error"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/plantation-invoices/{id}/restore": {
+      "post": {
+        "summary": "Restore",
         "description": "Module: Plantation Invoices",
         "tags": [
           "Plantation Invoices"

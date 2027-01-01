@@ -671,6 +671,22 @@ export const plantationDashboardApi = baseApi.injectEndpoints({
       invalidatesTags: ['PlantationMonthlyPlanRequests', 'Plans', 'Calendar'],
     }),
 
+    reviseAcceptedPlantationMonthlyPlan: builder.mutation({
+      queryFn: async ({ planId }) => {
+        const result = await nodeBackendBaseQuery(
+          {
+            url: '/api/plantation-monthly-plan-requests/revise-accepted-plan',
+            method: 'POST',
+            body: { planId },
+          },
+          {},
+          {}
+        );
+        return result;
+      },
+      invalidatesTags: ['PlantationMonthlyPlanRequests', 'Plans', 'Calendar'],
+    }),
+
     declinePlantationMonthlyPlanRequest: builder.mutation({
       queryFn: async ({ id, declineReason }) => {
         const result = await nodeBackendBaseQuery(
@@ -855,6 +871,7 @@ export const {
   useBulkRejectPlantationMonthlyPlanRequestsMutation,
   useChangePlantationMonthlyPlanLineDateMutation,
   useChangeAcceptedPlantationMonthlyPlanDateMutation,
+  useReviseAcceptedPlantationMonthlyPlanMutation,
   useDeclinePlantationMonthlyPlanRequestMutation,
   useGetPlantationSessionContextQuery,
   useLazyGetPlantationSessionContextQuery,

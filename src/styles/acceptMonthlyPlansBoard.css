@@ -553,9 +553,14 @@
   cursor: pointer;
 }
 
-.accept-monthly-context-item:hover {
+.accept-monthly-context-item:hover:not(:disabled) {
   background: #f0f7fb;
   color: #003057;
+}
+
+.accept-monthly-context-item:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
 }
 
 .accept-monthly-change-date-field {

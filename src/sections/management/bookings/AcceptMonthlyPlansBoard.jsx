@@ -16,6 +16,7 @@ import {
   useBulkRejectPlantationMonthlyPlanRequestsMutation,
   useChangePlantationMonthlyPlanLineDateMutation,
   useChangeAcceptedPlantationMonthlyPlanDateMutation,
+  useReviseAcceptedPlantationMonthlyPlanMutation,
 } from '../../../api/services NodeJs/plantationDashboardApi';
 import {
   buildBulkApprovePayload,
@@ -134,6 +135,7 @@ export default function AcceptMonthlyPlansBoard({
   const [contextMenu, setContextMenu] = useState(null);
   const [changeDateModal, setChangeDateModal] = useState(null);
   const [changeDateValue, setChangeDateValue] = useState('');
+  const [reviseTarget, setReviseTarget] = useState(null);
 
   const estatePlantationMap = useMemo(() => {
     const map = new Map();
@@ -180,12 +182,13 @@ export default function AcceptMonthlyPlansBoard({
     useChangePlantationMonthlyPlanLineDateMutation();
   const [changeAcceptedPlanDate, { isLoading: changingAcceptedDate }] =
     useChangeAcceptedPlantationMonthlyPlanDateMutation();
+  const [reviseAcceptedPlan, { isLoading: revisingPlan }] =
+    useReviseAcceptedPlantationMonthlyPlanMutation();
   const changingDate = changingPendingDate || changingAcceptedDate;
 
   const existingPlans = board?.existingPlans || [];
   const requestedSlots = board?.requestedSlots || [];
-  const canChangeDates = Boolean(board?.canChangeDates);
-  const nextYearMonth = board?.nextYearMonth || format(addMonths(new Date(), 1), 'yyyy-MM');
+  const canChangeDates = true;
   const openRequestSlots = useMemo(
     () => requestedSlots.filter((slot) => slot.slotStatus !== 'approved'),
     [requestedSlots]
@@ -250,6 +253,12 @@ export default function AcceptMonthlyPlansBoard({
     });
   }, []);
 
+  const planCanReschedule = (plan) =>
+    Boolean(plan) && plan.canReschedule !== false && Number(plan.managerApproval) !== 1;
+
+  const planCanRevise = (plan) =>
+    Boolean(plan) && plan.canRevise !== false && Boolean(plan.requestId) && Number(plan.managerApproval) !== 1;
+
   const openChangeDateForSlot = useCallback(
     (slot) => {
       if (!slot || slot.slotStatus !== 'pending' || !canChangeDates) return;
@@ -260,21 +269,25 @@ export default function AcceptMonthlyPlansBoard({
     [canChangeDates]
   );
 
-  const openChangeDateForPlan = useCallback(
-    (plan) => {
-      if (!plan || !canChangeDates) return;
-      setContextMenu(null);
-      setChangeDateModal({
-        kind: 'accepted',
-        planId: plan.id,
-        pickedDate: plan.pickedDate,
-        estateName: plan.estateName,
-        missionLabel: plan.missionTypeId || 'plan',
-      });
-      setChangeDateValue(plan.pickedDate || '');
-    },
-    [canChangeDates]
-  );
+  const openChangeDateForPlan = useCallback((plan) => {
+    if (!planCanReschedule(plan)) return;
+    setContextMenu(null);
+    setChangeDateModal({
+      kind: 'accepted',
+      planId: plan.id,
+      pickedDate: plan.pickedDate,
+      estateName: plan.estateName,
+      missionLabel: plan.missionTypeId || 'plan',
+      managerApproval: Number(plan.managerApproval) === 1,
+    });
+    setChangeDateValue(plan.pickedDate || '');
+  }, []);
+
+  const openReviseForPlan = useCallback((plan) => {
+    if (!planCanRevise(plan)) return;
+    setContextMenu(null);
+    setReviseTarget(plan);
+  }, []);
 
   const handlePendingContextMenu = useCallback(
     (e, slot) => {
@@ -290,19 +303,16 @@ export default function AcceptMonthlyPlansBoard({
     [canChangeDates]
   );
 
-  const handleExistingContextMenu = useCallback(
-    (e, plan) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!canChangeDates || !plan) return;
-      setContextMenu({
-        x: e.clientX,
-        y: e.clientY,
-        target: { kind: 'accepted', plan },
-      });
-    },
-    [canChangeDates]
-  );
+  const handleExistingContextMenu = useCallback((e, plan) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!plan) return;
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      target: { kind: 'accepted', plan },
+    });
+  }, []);
 
   const closeChangeDateModal = () => {
     if (changingDate) return;
@@ -313,7 +323,13 @@ export default function AcceptMonthlyPlansBoard({
   const submitChangeDate = async () => {
     if (!changeDateModal) return;
     if (!canChangeDates) {
-      toast.error(`Date change is only available for next month (${nextYearMonth}).`, {
+      toast.error('Date change is not available for this month.', {
+        position: 'top-center',
+      });
+      return;
+    }
+    if (changeDateModal.kind === 'accepted' && changeDateModal.managerApproval) {
+      toast.error('Manager already approved this plan, so it cannot be rescheduled here.', {
         position: 'top-center',
       });
       return;
@@ -366,6 +382,37 @@ export default function AcceptMonthlyPlansBoard({
       if (onApproved) await onApproved();
     } catch (e) {
       toast.error(e?.data?.message || e?.message || 'Failed to change date.', {
+        position: 'top-center',
+      });
+    }
+  };
+
+  const closeReviseModal = () => {
+    if (!revisingPlan) setReviseTarget(null);
+  };
+
+  const submitRevise = async () => {
+    if (!reviseTarget) return;
+    if (!planCanRevise(reviseTarget)) {
+      toast.error(
+        Number(reviseTarget.managerApproval) === 1
+          ? 'Manager already approved this plan, so it cannot be revised.'
+          : 'This plan cannot be revised from Accept bookings.',
+        { position: 'top-center' }
+      );
+      return;
+    }
+    try {
+      await reviseAcceptedPlan({ planId: reviseTarget.id }).unwrap();
+      toast.success(
+        `Plan #${reviseTarget.id} is pending again. Accept it to restore the same plan.`,
+        { position: 'top-center' }
+      );
+      setReviseTarget(null);
+      await refetch();
+      if (onApproved) await onApproved();
+    } catch (e) {
+      toast.error(e?.data?.message || e?.message || 'Failed to revise plan.', {
         position: 'top-center',
       });
     }
@@ -712,9 +759,7 @@ export default function AcceptMonthlyPlansBoard({
             Rejected <strong>{planCounts.rejected}</strong>
           </span>
           <span className="legend hint">
-            {canChangeDates
-              ? 'Right-click pending or existing → Change date (next month)'
-              : `Date change only on next month (${nextYearMonth})`}
+            Right-click pending → Change date. Right-click existing → Change date or Revise
           </span>
         </div>
       </div>
@@ -808,9 +853,9 @@ export default function AcceptMonthlyPlansBoard({
                     ) : null}
                     <div className="booking-calender-tasks accept-monthly-tasks">
                       {existing.map((plan) => {
-                        const planTitle = canChangeDates
-                          ? `Existing plan #${plan.id} · ${plan.pickedDate} · Right-click to reschedule`
-                          : `Existing plan #${plan.id} · ${plan.pickedDate}`;
+                        const planTitle = Number(plan.managerApproval) === 1
+                          ? `Existing plan #${plan.id} · ${plan.pickedDate} · Manager approved`
+                          : `Existing plan #${plan.id} · ${plan.pickedDate} · Right-click to change date or revise`;
                         return (
                           <div
                             key={`ex-${plan.id}`}
@@ -885,6 +930,10 @@ export default function AcceptMonthlyPlansBoard({
             type="button"
             className="accept-monthly-context-item"
             role="menuitem"
+            disabled={
+              contextMenu.target?.kind === 'accepted' &&
+              !planCanReschedule(contextMenu.target.plan)
+            }
             onClick={() => {
               if (contextMenu.target?.kind === 'accepted') {
                 openChangeDateForPlan(contextMenu.target.plan);
@@ -895,6 +944,24 @@ export default function AcceptMonthlyPlansBoard({
           >
             Change date
           </button>
+          {contextMenu.target?.kind === 'accepted' ? (
+            <button
+              type="button"
+              className="accept-monthly-context-item"
+              role="menuitem"
+              disabled={!planCanRevise(contextMenu.target.plan)}
+              title={
+                Number(contextMenu.target.plan?.managerApproval) === 1
+                  ? 'Manager already approved this plan'
+                  : !contextMenu.target.plan?.requestId
+                    ? 'Only plans accepted from a monthly request can be revised'
+                    : 'Deactivate this plan and send it back to pending'
+              }
+              onClick={() => openReviseForPlan(contextMenu.target.plan)}
+            >
+              Revise
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -922,8 +989,7 @@ export default function AcceptMonthlyPlansBoard({
                 {changeDateModal.kind === 'accepted' ? (
                   <>
                     Move accepted plan <strong>#{changeDateModal.planId}</strong> (
-                    {changeDateModal.estateName}) within <strong>{yearMonth}</strong>. Next month
-                    only.
+                    {changeDateModal.estateName}) within <strong>{yearMonth}</strong>.
                   </>
                 ) : (
                   <>
@@ -966,6 +1032,52 @@ export default function AcceptMonthlyPlansBoard({
                   disabled={changingDate || !changeDateValue}
                 >
                   {changingDate ? 'Saving…' : 'Save date'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {reviseTarget ? (
+        <div className="plan-popup-overlay" onClick={closeReviseModal}>
+          <div className="plan-popup-container" onClick={(e) => e.stopPropagation()}>
+            <div className="plan-popup-header">
+              <h3>Revise accepted plan</h3>
+              <button
+                type="button"
+                className="plan-popup-close"
+                onClick={closeReviseModal}
+                aria-label="Close"
+                disabled={revisingPlan}
+              >
+                ×
+              </button>
+            </div>
+            <div className="plan-popup-content">
+              <p className="plan-popup-message">
+                Send plan <strong>#{reviseTarget.id}</strong> ({reviseTarget.estateName}) back to
+                pending? The created plan will be deactivated. If you accept it again, the same plan
+                will be restored.
+              </p>
+            </div>
+            <div className="plan-popup-footer">
+              <div className="plan-popup-actions">
+                <button
+                  type="button"
+                  className="plan-popup-cancel-btn"
+                  onClick={closeReviseModal}
+                  disabled={revisingPlan}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="plan-popup-create-btn"
+                  onClick={submitRevise}
+                  disabled={revisingPlan}
+                >
+                  {revisingPlan ? 'Revising…' : 'Revise'}
                 </button>
               </div>
             </div>
