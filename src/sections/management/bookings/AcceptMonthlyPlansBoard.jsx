@@ -89,6 +89,16 @@ function hasActiveFilters(filters) {
   );
 }
 
+function planMonthlyRequestId(plan) {
+  const requestId = Number(plan?.requestId);
+  return Number.isFinite(requestId) && requestId > 0 ? requestId : null;
+}
+
+function planSourceLabel(plan) {
+  const requestId = planMonthlyRequestId(plan);
+  return requestId ? `Monthly request #${requestId}` : 'Booking';
+}
+
 const SLOT_CELL_ORDER = { pending: 0, rejected: 1 };
 
 function sortSlotsForCellDisplay(slots) {
@@ -282,7 +292,20 @@ export default function AcceptMonthlyPlansBoard({
   const planCanReschedule = (plan) =>
     Boolean(plan) && plan.canReschedule !== false && !planManagerApproved(plan);
 
-  const planCanRevise = (plan) => Boolean(plan) && !planManagerApproved(plan);
+  const planFromMonthlyRequest = (plan) =>
+    plan?.canRevise === true || Number(plan?.requestId) > 0;
+
+  const planCanRevise = (plan) =>
+    Boolean(plan) && !planManagerApproved(plan) && planFromMonthlyRequest(plan);
+
+  const reviseDisabledReason = (plan) => {
+    if (!plan) return 'This plan cannot be revised from Accept bookings';
+    if (planManagerApproved(plan)) return 'Manager already approved this plan';
+    if (!planFromMonthlyRequest(plan)) {
+      return 'Only plans accepted from a monthly request can be revised here';
+    }
+    return 'Deactivate this plan and send it back to pending';
+  };
 
   const openChangeDateForSlot = useCallback(
     (slot) => {
@@ -419,12 +442,9 @@ export default function AcceptMonthlyPlansBoard({
   const submitRevise = async () => {
     if (!reviseTarget) return;
     if (!planCanRevise(reviseTarget)) {
-      toast.error(
-        planManagerApproved(reviseTarget)
-          ? 'Manager already approved this plan, so it cannot be revised.'
-          : 'This plan cannot be revised from Accept bookings.',
-        { position: 'top-center' }
-      );
+      toast.error(reviseDisabledReason(reviseTarget), {
+        position: 'top-center',
+      });
       return;
     }
     try {
@@ -615,7 +635,10 @@ export default function AcceptMonthlyPlansBoard({
   const planCounts = useMemo(() => {
     const match = (item) =>
       !filtersActive || itemMatchesFilters(item, filters, estatePlantationMap, estateRegionMap);
-    const existing = existingPlans.filter(match).length;
+    const matchedExisting = existingPlans.filter(match);
+    const existing = matchedExisting.length;
+    const monthlyExisting = matchedExisting.filter((plan) => planMonthlyRequestId(plan)).length;
+    const bookingExisting = existing - monthlyExisting;
     const pending = openRequestSlots.filter(
       (slot) => slot.slotStatus === 'pending' && match(slot)
     ).length;
@@ -624,6 +647,8 @@ export default function AcceptMonthlyPlansBoard({
     ).length;
     return {
       existing,
+      monthlyExisting,
+      bookingExisting,
       pending,
       rejected,
       all: existing + pending + rejected,
@@ -777,6 +802,12 @@ export default function AcceptMonthlyPlansBoard({
           <span className="legend existing">
             Existing plan <strong>{planCounts.existing}</strong>
           </span>
+          <span className="legend monthly-source" title="Accepted from a monthly plan request">
+            Monthly request <strong>{planCounts.monthlyExisting}</strong>
+          </span>
+          <span className="legend booking-source" title="Created from Add and Manage Bookings">
+            Booking <strong>{planCounts.bookingExisting}</strong>
+          </span>
           <span className="legend pending">
             Pending request <strong>{planCounts.pending}</strong>
           </span>
@@ -784,7 +815,7 @@ export default function AcceptMonthlyPlansBoard({
             Rejected <strong>{planCounts.rejected}</strong>
           </span>
           <span className="legend hint">
-            Right-click pending → Change date. Right-click existing → Change date or Revise
+            Right-click pending → Change date. Right-click existing → Change date. Revise is for monthly-request plans until manager approval
           </span>
         </div>
       </div>
@@ -878,19 +909,30 @@ export default function AcceptMonthlyPlansBoard({
                     ) : null}
                     <div className="booking-calender-tasks accept-monthly-tasks">
                       {existing.map((plan) => {
+                        const sourceLabel = planSourceLabel(plan);
+                        const fromMonthly = Boolean(planMonthlyRequestId(plan));
                         const planTitle = planManagerApproved(plan)
-                          ? `Existing plan #${plan.id} · ${plan.pickedDate} · Manager approved`
-                          : `Existing plan #${plan.id} · ${plan.pickedDate} · Right-click to change date or revise`;
+                          ? `Existing plan #${plan.id} · ${plan.pickedDate} · ${sourceLabel} · Manager approved`
+                          : planCanRevise(plan)
+                            ? `Existing plan #${plan.id} · ${plan.pickedDate} · ${sourceLabel} · Right-click to change date or revise`
+                            : `Existing plan #${plan.id} · ${plan.pickedDate} · ${sourceLabel} · Right-click to change date`;
                         return (
                           <div
                             key={`ex-${plan.id}`}
-                            className="booking-calender-task accept-monthly-task-existing"
+                            className={[
+                              'booking-calender-task',
+                              'accept-monthly-task-existing',
+                              fromMonthly
+                                ? 'accept-monthly-task-from-request'
+                                : 'accept-monthly-task-from-booking',
+                            ].join(' ')}
                             title={planTitle}
                             onContextMenu={(e) => handleExistingContextMenu(e, plan)}
                           >
                             <span className="booking-calender-task-estate">
                               {plan.estateName} - ID: {plan.id}
                             </span>
+                            <span className="accept-monthly-task-source">{sourceLabel}</span>
                           </div>
                         );
                       })}
@@ -908,15 +950,17 @@ export default function AcceptMonthlyPlansBoard({
                           .filter(Boolean)
                           .join(' ');
                         const slotLabel = `${slot.estateName} - ${slot.missionLabel}`;
+                        const slotSource = `Monthly request #${slot.requestId}`;
                         const slotTitle =
                           isPending && canChangeDates
-                            ? `Request #${slot.requestId} · ${slot.pickedDate} · Right-click to change date`
-                            : `Request #${slot.requestId} · ${slot.pickedDate}`;
+                            ? `${slotSource} · ${slot.pickedDate} · Right-click to change date`
+                            : `${slotSource} · ${slot.pickedDate}`;
 
                         if (!isPending) {
                           return (
                             <div key={slot.slotKey} className={cls} title={slotTitle}>
                               <span className="booking-calender-task-estate">{slotLabel}</span>
+                              <span className="accept-monthly-task-source">{slotSource}</span>
                             </div>
                           );
                         }
@@ -931,6 +975,7 @@ export default function AcceptMonthlyPlansBoard({
                             title={slotTitle}
                           >
                             <span className="booking-calender-task-estate">{slotLabel}</span>
+                            <span className="accept-monthly-task-source">{slotSource}</span>
                           </button>
                         );
                       })}
@@ -976,11 +1021,7 @@ export default function AcceptMonthlyPlansBoard({
               className="accept-monthly-context-item"
               role="menuitem"
               disabled={!planCanRevise(contextMenu.target.plan)}
-              title={
-                planManagerApproved(contextMenu.target.plan)
-                  ? 'Manager already approved this plan'
-                  : 'Deactivate this plan and send it back to pending'
-              }
+              title={reviseDisabledReason(contextMenu.target.plan)}
               onClick={() => openReviseForPlan(contextMenu.target.plan)}
             >
               Revise
@@ -1081,8 +1122,8 @@ export default function AcceptMonthlyPlansBoard({
             <div className="plan-popup-content">
               <p className="plan-popup-message">
                 Send plan <strong>#{reviseTarget.id}</strong> ({reviseTarget.estateName}) back to
-                pending? The created plan will be deactivated. If you accept it again, the same plan
-                will be restored.
+                pending? Source: {planSourceLabel(reviseTarget)}. The created plan will be
+                deactivated. If you accept it again, the same plan will be restored.
               </p>
             </div>
             <div className="plan-popup-footer">

@@ -280,6 +280,16 @@
   border: 1px solid #004b71;
 }
 
+.accept-monthly-legend .monthly-source::before {
+  background: #0f766e;
+  border: 1px solid #0f766e;
+}
+
+.accept-monthly-legend .booking-source::before {
+  background: #475569;
+  border: 1px solid #475569;
+}
+
 .accept-monthly-legend .requested::before,
 .accept-monthly-legend .pending::before {
   background: #f59e0b;
@@ -419,6 +429,31 @@
   padding-right: 6px;
   border: 1px solid transparent;
   box-sizing: border-box;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  gap: 1px;
+}
+
+.accept-monthly-task-source {
+  display: block;
+  width: 100%;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accept-monthly-task-from-request {
+  box-shadow: inset 3px 0 0 #5eead4;
+}
+
+.accept-monthly-task-from-booking {
+  box-shadow: inset 3px 0 0 #cbd5e1;
 }
 
 .accept-monthly-calendar-section button.booking-calender-task {
@@ -494,11 +529,16 @@
 
 .accept-monthly-task-requested .booking-calender-task-estate,
 .accept-monthly-task-existing .booking-calender-task-estate {
-  padding: 3px 1px;
+  padding: 1px 1px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   width: 100%;
+}
+
+.accept-monthly-task-requested .accept-monthly-task-source,
+.accept-monthly-task-existing .accept-monthly-task-source {
+  color: #ffffff;
 }
 
 @media (max-width: 1100px) {
