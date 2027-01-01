@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   format,
   startOfMonth,
@@ -133,6 +133,7 @@ export default function AcceptMonthlyPlansBoard({
   const [busy, setBusy] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
+  const contextMenuRef = useRef(null);
   const [changeDateModal, setChangeDateModal] = useState(null);
   const [changeDateValue, setChangeDateValue] = useState('');
   const [reviseTarget, setReviseTarget] = useState(null);
@@ -226,6 +227,28 @@ export default function AcceptMonthlyPlansBoard({
     }
     return map;
   }, [openRequestSlots]);
+
+  useLayoutEffect(() => {
+    if (!contextMenu || !contextMenuRef.current) return;
+    const menu = contextMenuRef.current;
+    const pad = 8;
+    const rect = menu.getBoundingClientRect();
+    let left = contextMenu.x;
+    let top = contextMenu.y;
+    if (left + rect.width > window.innerWidth - pad) {
+      left = Math.max(pad, window.innerWidth - rect.width - pad);
+    }
+    if (left < pad) left = pad;
+    if (top + rect.height > window.innerHeight - pad) {
+      top = contextMenu.y - rect.height;
+    }
+    if (top < pad) top = pad;
+    if (top + rect.height > window.innerHeight - pad) {
+      top = Math.max(pad, window.innerHeight - rect.height - pad);
+    }
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+  }, [contextMenu]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -922,6 +945,7 @@ export default function AcceptMonthlyPlansBoard({
 
       {contextMenu ? (
         <div
+          ref={contextMenuRef}
           className="accept-monthly-context-menu"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           role="menu"

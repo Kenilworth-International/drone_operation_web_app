@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import './adminStockShell.css';
 
 /**
@@ -63,4 +63,49 @@ export function AdminToolbar({ children }) {
 
 export function AdminTableWrap({ children }) {
   return <div className="admin-stock-table-wrap">{children}</div>;
+}
+
+export function AdminStatGrid({ items = [] }) {
+  return (
+    <div className="admin-stock-stats">
+      {items.map((item) => (
+        <div key={item.label} className={`admin-stock-stat${item.tone ? ` admin-stock-stat--${item.tone}` : ''}`}>
+          <span className="admin-stock-stat-label">{item.label}</span>
+          <strong className="admin-stock-stat-value">{item.value}</strong>
+          {item.hint ? <span className="admin-stock-stat-hint">{item.hint}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AdminModal({ title, onClose, children, footer, wide = false }) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="admin-stock-modal-overlay" onClick={onClose} role="presentation">
+      <div
+        className={`admin-stock-modal${wide ? ' admin-stock-modal--wide' : ''}`}
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <header>
+          <h3>{title}</h3>
+          <button type="button" className="admin-stock-btn admin-stock-btn--ghost" onClick={onClose} aria-label="Close">
+            Close
+          </button>
+        </header>
+        <div className="admin-stock-modal-body">{children}</div>
+        {footer ? <div className="admin-stock-modal-footer">{footer}</div> : null}
+      </div>
+    </div>
+  );
 }

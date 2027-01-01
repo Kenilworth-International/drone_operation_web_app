@@ -117,7 +117,7 @@ export const baseApi = createApi({
     'Maintenance', 'AccidentReports', 'Technicians',
     'WorkshopEstimateApprovals', 'WorkshopStore',
     'WorkshopInventory', 'InvestigationRecommendations', 'HrInvestigations', 'WorkshopAccidentReports',
-    'StockTransfers', 'CentralStoreRequests',
+    'StockTransfers', 'StockAvailability', 'CentralStoreRequests', 'NeedToProcure',
   ],
   endpoints: () => ({}),
 });

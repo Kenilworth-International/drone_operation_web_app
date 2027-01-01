@@ -92,12 +92,20 @@ export const centralProcurementApi = baseApi.injectEndpoints({
       },
       providesTags: ['StockTransfers'],
     }),
+    getStockTransfer: builder.query({
+      queryFn: async (id) => {
+        const result = await postQuery('/api/stock-assets/stock-transfers/view', { id });
+        if (result.error) return { error: result.error };
+        return { data: result.data?.data || null };
+      },
+      providesTags: (result, error, id) => [{ type: 'StockTransfers', id }],
+    }),
     createStockTransfer: builder.mutation({
       queryFn: async (payload) => {
         const result = await postQuery('/api/stock-assets/stock-transfers/create', payload);
         return result.error ? { error: result.error } : { data: result.data?.data || null };
       },
-      invalidatesTags: ['StockTransfers', 'WorkshopInventory'],
+      invalidatesTags: ['StockTransfers', 'WorkshopInventory', 'StockAvailability'],
     }),
     getWorkshopStockAvailability: builder.query({
       queryFn: async (filters = {}) => {
@@ -105,12 +113,21 @@ export const centralProcurementApi = baseApi.injectEndpoints({
         if (result.error) return { error: result.error };
         return { data: result.data?.data || [] };
       },
+      providesTags: ['StockAvailability'],
+    }),
+    receiveCentralStock: builder.mutation({
+      queryFn: async (payload) => {
+        const result = await postQuery('/api/stock-assets/stock-transfers/receive-central', payload);
+        return result.error ? { error: result.error } : { data: result.data?.data || null };
+      },
+      invalidatesTags: ['StockAvailability', 'WorkshopInventory'],
     }),
     sendRequestToNeedToProcure: builder.mutation({
       queryFn: async (payload) => {
         const result = await postQuery('/api/stock-assets/central-stores/requests/send-to-procure', payload);
         return result.error ? { error: result.error } : { data: result.data?.data || null };
       },
+      invalidatesTags: ['CentralStoreRequests', 'NeedToProcure'],
     }),
     getNeedToProcureQueue: builder.query({
       queryFn: async (filters = {}) => {
@@ -118,6 +135,7 @@ export const centralProcurementApi = baseApi.injectEndpoints({
         if (result.error) return { error: result.error };
         return { data: result.data?.data || [] };
       },
+      providesTags: ['NeedToProcure'],
     }),
 
     // Procurement
@@ -140,6 +158,7 @@ export const centralProcurementApi = baseApi.injectEndpoints({
         const result = await postQuery('/api/stock-assets/procurement/requests/create', payload);
         return result.error ? { error: result.error } : { data: result.data?.data || null };
       },
+      invalidatesTags: ['NeedToProcure'],
     }),
     updateProcurementRequestStatus: builder.mutation({
       queryFn: async (payload) => {
@@ -324,6 +343,8 @@ export const {
   useGetPurchaseOrderRefundsQuery,
   useMarkPurchaseOrderRefundRecordedMutation,
   useGetStockTransfersQuery,
+  useGetStockTransferQuery,
   useCreateStockTransferMutation,
   useGetWorkshopStockAvailabilityQuery,
+  useReceiveCentralStockMutation,
 } = centralProcurementApi;

@@ -564,6 +564,11 @@ input[type="number"] {
 }
 
 /* Table */
+.items-table-wrap-inventory-items {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .items-table-inventory-items {
   width: 100%;
   border-collapse: separate;

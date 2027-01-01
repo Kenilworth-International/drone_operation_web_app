@@ -1391,14 +1391,17 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
             {searchTerm ? 'No items found matching your search.' : 'No items found.'}
           </div>
         ) : (
+          <div className="items-table-wrap-inventory-items">
           <table className="items-table-inventory-items">
             <thead>
               <tr>
                 <th>ID</th>
+                <th>Item</th>
+                <th>Central Stores</th>
+                <th>Workshop Store</th>
                 <th>Main Category</th>
                 <th>Sub Category</th>
                 <th>Sub-Sub Category</th>
-                <th>Item</th>
                 <th>Material No</th>
                 <th>Item Category</th>
                 <th>Actions</th>
@@ -1408,10 +1411,12 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
               {filteredItems.map((item) => (
                 <tr key={item.id}>
                   <td>#{String(item.id).padStart(3, '0')}</td>
+                  <td>{item.item_name || '-'}</td>
+                  <td>{Number(item.central_stock ?? item.current_stock) || 0}</td>
+                  <td>{Number(item.workshop_stock) || 0}</td>
                   <td>{item.main_category_name || '-'}</td>
                   <td>{item.sub_category_name || '-'}</td>
                   <td>{item.sub_sub_category_name || '-'}</td>
-                  <td>{item.item_name || '-'}</td>
                   <td>{item.material_no || '-'}</td>
                   <td>
                     <span className={`item-category-badge-inventory-items ${isStockCategory(item.item_category) ? 'stock-item' : 'inventory-item'}`}>
@@ -1438,6 +1443,7 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
               ))}
             </tbody>
           </table>
+          </div>
         )}
           </div>
         )}
@@ -1905,8 +1911,18 @@ const InventoryItemsRegistration = ({ embedded = false }) => {
                   <span className="detail-value-inventory-items">{selectedItem.maximum_order_qty || 0}</span>
                 </div>
                 <div className="detail-row-inventory-items">
-                  <span className="detail-label-inventory-items">Current Stock:</span>
-                  <span className="detail-value-inventory-items">{selectedItem.current_stock || 0}</span>
+                  <span className="detail-label-inventory-items">Central Stores:</span>
+                  <span className="detail-value-inventory-items">{Number(selectedItem.central_stock ?? selectedItem.current_stock) || 0}</span>
+                </div>
+                <div className="detail-row-inventory-items">
+                  <span className="detail-label-inventory-items">Workshop Store:</span>
+                  <span className="detail-value-inventory-items">{Number(selectedItem.workshop_stock) || 0}</span>
+                </div>
+                <div className="detail-row-inventory-items">
+                  <span className="detail-label-inventory-items">Total stock:</span>
+                  <span className="detail-value-inventory-items">
+                    {(Number(selectedItem.central_stock ?? selectedItem.current_stock) || 0) + (Number(selectedItem.workshop_stock) || 0)}
+                  </span>
                 </div>
                 <div className="detail-row-inventory-items">
                   <span className="detail-label-inventory-items">Status:</span>

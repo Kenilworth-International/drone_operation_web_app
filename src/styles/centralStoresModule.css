@@ -194,7 +194,7 @@
   box-shadow: 0 0 0 3px rgba(42, 122, 155, 0.18);
 }
 
-.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab) {
+.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab):not(.admin-stock-btn) {
   border: none;
   border-radius: 10px;
   padding: 10px 16px;
@@ -206,12 +206,12 @@
   transition: filter 0.15s ease, box-shadow 0.15s ease;
 }
 
-.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab):hover {
+.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab):not(.admin-stock-btn):hover {
   filter: brightness(1.05);
   box-shadow: 0 6px 16px rgba(26, 95, 122, 0.32);
 }
 
-.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab):disabled {
+.central-stores-page button:not(.central-stores-tab-btn):not(.admin-stock-tab):not(.admin-stock-btn):disabled {
   cursor: not-allowed;
   opacity: 0.55;
   box-shadow: none;

@@ -166,6 +166,10 @@
   padding: 12px 12px 0;
 }
 
+.admin-stock-body .admin-stock-header {
+  padding: 8px 4px 4px;
+}
+
 .admin-stock-panel {
   background: var(--admin-surface);
   border: 1px solid var(--admin-border);
@@ -509,6 +513,162 @@
   box-shadow: var(--admin-shadow-lg);
 }
 
+.admin-stock-modal--wide {
+  width: min(980px, 100%);
+}
+
+.admin-stock-modal .admin-stock-line--transfer {
+  grid-template-columns: 1fr 1fr minmax(180px, 1.6fr);
+}
+
+.admin-stock-modal .admin-stock-line--transfer > :nth-child(4),
+.admin-stock-modal .admin-stock-line--transfer > :nth-child(5) {
+  min-width: 0;
+}
+
+.admin-stock-modal .admin-stock-line--request {
+  grid-template-columns: 1fr 1fr minmax(180px, 1.6fr);
+}
+
+.admin-stock-modal .admin-stock-line--request > :nth-child(4),
+.admin-stock-modal .admin-stock-line--request > :nth-child(5) {
+  min-width: 0;
+}
+
+.admin-stock-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-stock-stat {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  box-shadow: var(--admin-shadow);
+  padding: 14px 16px;
+  min-width: 0;
+}
+
+.admin-stock-stat-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--admin-muted);
+  margin-bottom: 6px;
+}
+
+.admin-stock-stat-value {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 750;
+  color: var(--admin-accent);
+  letter-spacing: -0.02em;
+}
+
+.admin-stock-stat-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
+.admin-stock-stat--warn .admin-stock-stat-value {
+  color: #b45309;
+}
+
+.admin-stock-stat--ok .admin-stock-stat-value {
+  color: var(--admin-ok);
+}
+
+.admin-stock-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-stock-table .admin-stock-page-actions {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.admin-stock-table .admin-stock-btn {
+  padding: 6px 10px;
+}
+
+.admin-stock-table tbody tr.admin-stock-row-click {
+  cursor: pointer;
+}
+
+.admin-stock-table--fit th,
+.admin-stock-table--fit td {
+  padding: 10px 10px;
+}
+
+.admin-stock-item-code {
+  display: block;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.admin-stock-item-name {
+  display: block;
+  color: var(--admin-muted);
+  font-size: 12.5px;
+}
+
+.admin-stock-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.admin-stock-detail-card {
+  background: #f7fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--admin-radius-sm);
+  padding: 12px 14px;
+}
+
+.admin-stock-detail-card span {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--admin-muted);
+  margin-bottom: 4px;
+}
+
+.admin-stock-detail-card strong {
+  color: var(--admin-text);
+  font-size: 14px;
+}
+
+.admin-stock-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .admin-stock-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-stock-stats,
+  .admin-stock-detail-grid,
+  .admin-stock-issue-line {
+    grid-template-columns: 1fr;
+  }
+}
+
 .admin-stock-modal header {
   display: flex;
   align-items: center;
@@ -582,10 +742,25 @@
 
 .admin-stock-page .procurement-process-page,
 .admin-stock-page .central-stores-page,
+.admin-stock-issue-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) 140px;
+  gap: 12px;
+  align-items: end;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #f7fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--admin-radius-sm);
+}
+
 .admin-stock-page .inventory-items-registration-container,
 .admin-stock-page .supplier-management-container,
 .admin-stock-page .assets-transfer-container,
-.admin-stock-page .asset-request-container {
+.admin-stock-page .asset-request-container,
+.admin-stock-page .request-queue-container,
+.admin-stock-page .issue-items-container,
+.admin-stock-page .need-to-procure-container {
   background: transparent;
   box-shadow: none;
   border: none;
